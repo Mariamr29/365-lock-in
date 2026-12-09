@@ -1,18 +1,18 @@
 'use strict';
-/* 365 lock-in: navegación y secciones Progreso, Archivo, Biblioteca y Perfil.
+/* 365 lock-in: navegación y secciones Progreso, Archivo, Recursos y Perfil.
    Se carga antes que app.js; solo usa lo de app.js cuando se le llama. */
 
-const SECCIONES = ['hoy', 'progreso', 'archivo', 'biblioteca', 'perfil', 'repaso'];
+const SECCIONES = ['hoy', 'progreso', 'archivo', 'recursos', 'perfil', 'repaso'];
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
-const NOMBRE_DIA = { lunes: 'Lunes', martes: 'Martes', miercoles: 'Miércoles', jueves: 'Jueves', viernes: 'Viernes', sabado: 'Sábado', domingo: 'Domingo' };
-let biblioteca = null;               // { capitulos: [{ dia, titulo, archivo }] }
-const capitulos = {};                // dia -> { teoria, papers, fuentes } (o null si falta el archivo)
+let recursos = null;                 // { temas: [{ id, titulo, archivo }] }
+const temasRecursos = {};            // id del tema -> categorías con apuntes y recursos (null si falta el archivo)
 const filtroArchivo = { ver: 'todos', tema: '' };
 
 /* ========= Navegación ========= */
 function leerRuta() {
   const h = (typeof location !== 'undefined' ? location.hash : '').replace(/^#\/?/, '');
-  const [s, arg] = h.split('/');
+  let [s, arg] = h.split('/');
+  if (s === 'biblioteca') { s = 'recursos'; arg = null; }   // enlaces antiguos
   return { seccion: SECCIONES.includes(s) ? s : 'hoy', arg: arg ? decodeURIComponent(arg) : null };
 }
 
@@ -31,7 +31,7 @@ async function alCambiarRuta() {
   } else {
     render();
     const seccion = ruta.seccion;
-    const listo = seccion === 'biblioteca' ? cargarBiblioteca() : cargarTodos();
+    const listo = seccion === 'recursos' ? Promise.all([cargarRecursos(), cargarTodos()]).then((x) => x.some(Boolean)) : cargarTodos();
     if (await listo && ruta.seccion === seccion) render();
   }
 }
@@ -47,7 +47,7 @@ function pintarBarra() {
 function htmlSeccion() {
   if (ruta.seccion === 'progreso') return htmlProgreso();
   if (ruta.seccion === 'archivo') return htmlArchivo();
-  if (ruta.seccion === 'biblioteca') return ruta.arg ? htmlCapitulo(ruta.arg) : htmlBiblioteca();
+  if (ruta.seccion === 'recursos') return htmlRecursos();
   if (ruta.seccion === 'perfil') return htmlPerfil();
   return '';
 }
@@ -249,102 +249,133 @@ function htmlArchivo() {
     </section>`;
 }
 
-/* ========= Biblioteca ========= */
-async function cargarBiblioteca() {
+/* ========= Recursos =========
+   Un archivo por tema en recursos/. Dentro, un apartado «## Tipo» por categoría.
+   El texto antes del primer «###» de un apartado son tus apuntes (en Teoría).
+   Cada recurso es un bloque «### Título» con las líneas Enlace, Nivel y Descripción. */
+const CATEGORIAS = [
+  { id: 'teoria', nombre: 'Teoría', clave: 'teoria' },
+  { id: 'articulos', nombre: 'Artículos y papers', clave: 'articulo' },
+  { id: 'manuales', nombre: 'Manuales y libros', clave: 'manual' },
+  { id: 'fuentes', nombre: 'Fuentes oficiales y datos', clave: 'fuente' },
+  { id: 'podcasts', nombre: 'Podcasts', clave: 'podcast' },
+  { id: 'videos', nombre: 'Vídeos', clave: 'video' },
+];
+
+async function cargarRecursos() {
   let cambio = false;
-  if (!biblioteca) {
+  if (!recursos) {
     try {
-      const j = await (await fetch('biblioteca/indice.json')).json();
-      biblioteca = { capitulos: (j.capitulos || []).filter((c) => c && c.dia && c.archivo) };
+      const j = await (await fetch('recursos/indice.json')).json();
+      recursos = { temas: (j.temas || []).filter((t) => t && t.id && t.archivo) };
       cambio = true;
     } catch (e) {
-      biblioteca = { capitulos: [], error: true };
+      recursos = { temas: [], error: true };
       return true;
     }
   }
-  await Promise.all(biblioteca.capitulos.filter((c) => !(c.dia in capitulos)).map(async (c) => {
+  await Promise.all(recursos.temas.filter((t) => !(t.id in temasRecursos)).map(async (t) => {
     try {
-      const resp = await fetch('biblioteca/' + encodeURIComponent(c.archivo));
-      capitulos[c.dia] = resp.ok ? parsearCapitulo(await resp.text()) : null;
-    } catch (e) { capitulos[c.dia] = null; }
+      const resp = await fetch('recursos/' + encodeURIComponent(t.archivo));
+      temasRecursos[t.id] = resp.ok ? parsearRecursos(await resp.text()) : null;
+    } catch (e) { temasRecursos[t.id] = null; }
     cambio = true;
   }));
   return cambio;
 }
 
-/* Un capítulo tiene tres apartados: «## Teoría», «## Papers» y «## Fuentes oficiales». */
-function parsearCapitulo(texto) {
-  const partes = { teoria: [], papers: [], fuentes: [] };
-  let actual = null;
+function parsearRecursos(texto) {
+  const res = {};
+  CATEGORIAS.forEach((c) => { res[c.id] = { apuntes: [], recursos: [] }; });
+  let cat = null, rec = null;
   for (const linea of texto.replace(/\r\n?/g, '\n').split('\n')) {
-    const m = linea.match(/^##\s+(.*)$/);
+    let m = linea.match(/^##\s+(.*)$/);
     if (m) {
       const n = sinAcentos(m[1]);
-      actual = n.startsWith('teoria') ? 'teoria' : n.startsWith('paper') ? 'papers' : n.startsWith('fuente') ? 'fuentes' : null;
+      cat = CATEGORIAS.find((c) => n.startsWith(c.clave))?.id || null;
+      rec = null;
       continue;
     }
-    if (actual) partes[actual].push(linea);
+    if (!cat) continue;
+    m = linea.match(/^###\s+(.*)$/);
+    if (m) { rec = { titulo: m[1].trim(), enlace: '', nivel: '', descripcion: '' }; res[cat].recursos.push(rec); continue; }
+    if (!rec) { res[cat].apuntes.push(linea); continue; }
+    m = linea.match(/^\s*([A-Za-zÁÉÍÓÚáéíóúÑñ]+)\s*:\s*(.*)$/);
+    const campo = m ? sinAcentos(m[1]) : '';
+    if (campo === 'enlace' || campo === 'link' || campo === 'url') rec.enlace = m[2].trim();
+    else if (campo === 'nivel') rec.nivel = /avanz/.test(sinAcentos(m[2])) ? 'avanzado' : /basic/.test(sinAcentos(m[2])) ? 'basico' : '';
+    else if (campo === 'descripcion') rec.descripcion = m[2].trim();
+    else if (linea.trim() && !rec.descripcion) rec.descripcion = linea.trim();
   }
-  const res = {};
-  for (const k of Object.keys(partes)) res[k] = partes[k].join('\n').trim();
+  CATEGORIAS.forEach((c) => { res[c.id].apuntes = res[c.id].apuntes.join('\n').trim(); });
   return res;
 }
 
-function contarEnlaces(t) { return (t || '').split('\n').filter((l) => /^\s*[-*]\s+\S/.test(l)).length; }
-
-function resumenCapitulo(c) {
-  if (!c) return 'Vacío';
-  const trozos = [];
-  if (c.teoria) trozos.push('Teoría');
-  const p = contarEnlaces(c.papers), f = contarEnlaces(c.fuentes);
-  if (p) trozos.push(`${p} ${p === 1 ? 'paper' : 'papers'}`);
-  if (f) trozos.push(`${f} ${f === 1 ? 'fuente oficial' : 'fuentes oficiales'}`);
-  return trozos.length ? trozos.join(', ') : 'Vacío';
+function enlaceSeguro(url) {
+  try {
+    const u = new URL(url);
+    return /^https?:$/.test(u.protocol) ? { href: u.href, web: u.hostname.replace(/^www\./, '') } : null;
+  } catch (e) { return null; }
 }
 
-function htmlBiblioteca() {
-  if (!biblioteca) return '<section class="seccion"><h1 class="titulo-seccion">Biblioteca</h1><p class="cargando">Cargando…</p></section>';
-  if (biblioteca.error) return `<section class="seccion"><h1 class="titulo-seccion">Biblioteca</h1><p class="nota">No se pudo abrir biblioteca/indice.json. Si estás sin conexión, abre la app una vez con internet.</p></section>`;
-  const [y, m, d] = hoyISO().split('-').map(Number);
-  const hoy = DIAS_SEMANA[new Date(y, m - 1, d).getDay()];
-  return `<section class="seccion">
-      <h1 class="titulo-seccion">Biblioteca</h1>
-      <p class="nota">Un capítulo por día de la semana, con teoría, papers y fuentes oficiales.</p>
-      <ul class="capitulos">
-        ${biblioteca.capitulos.map((c) => `<li><a class="fila-capitulo ${c.dia === hoy ? 'de-hoy' : ''}" href="#biblioteca/${encodeURIComponent(c.dia)}">
-            <span class="cap-dia">${esc(NOMBRE_DIA[c.dia] || c.dia)}${c.dia === hoy ? '<span class="cap-hoy">hoy</span>' : ''}</span>
-            <span class="cap-titulo">${esc(c.titulo)}</span>
-            <span class="cap-estado">${c.dia in capitulos ? esc(resumenCapitulo(capitulos[c.dia])) : '…'}</span>
-          </a></li>`).join('')}
-      </ul>
-    </section>`;
-}
-
-function htmlCapitulo(dia) {
-  const c = biblioteca?.capitulos.find((x) => x.dia === dia);
-  const volver = '<a class="volver" href="#biblioteca">Biblioteca</a>';
-  if (!biblioteca || !(dia in capitulos)) return `<section class="seccion">${volver}<p class="cargando">Cargando…</p></section>`;
-  if (!c) return `<section class="seccion">${volver}<p class="nota">Este capítulo no existe.</p></section>`;
-  const cap = capitulos[dia];
-  const vacio = !cap || (!cap.teoria && !cap.papers && !cap.fuentes);
-  let cuerpo;
-  if (vacio) {
-    cuerpo = `<div class="vacio">
-        <p>Este capítulo aún no tiene contenido.</p>
-        <p class="nota">Para añadirlo, rellena el archivo <code>biblioteca/${esc(c.archivo)}</code> con sus tres apartados: Teoría, Papers y Fuentes oficiales.</p>
-      </div>`;
-  } else {
-    const bloque = (titulo, t, vacioTexto) => `<h2 class="subseccion">${titulo}</h2>${t ? `<div class="${titulo === 'Teoría' ? 'texto-capitulo' : 'fuentes'}">${md(t)}</div>` : `<p class="nota">${vacioTexto}</p>`}`;
-    cuerpo = bloque('Teoría', cap.teoria, 'Sin teoría todavía.')
-      + bloque('Papers', cap.papers, 'Sin papers todavía.')
-      + bloque('Fuentes oficiales', cap.fuentes, 'Sin fuentes oficiales todavía.');
+function temaInicialRecursos() {
+  const rt = retoDe(hoyISO());
+  if (rt) {
+    const t = sinAcentos(temaLimpio(rt.tema));
+    const deHoy = recursos.temas.find((x) => sinAcentos(x.titulo) === t);
+    if (deHoy) return deHoy.id;
   }
-  return `<section class="seccion">
-      ${volver}
-      <p class="fecha">${esc(NOMBRE_DIA[c.dia] || c.dia)}</p>
-      <h1 class="titulo-capitulo">${esc(c.titulo)}</h1>
-      ${cuerpo}
-    </section>`;
+  return recursos.temas[0]?.id;
+}
+
+function htmlRecurso(r) {
+  const e = enlaceSeguro(r.enlace);
+  const titulo = e
+    ? `<a class="recurso-titulo" href="${esc(e.href)}" target="_blank" rel="noopener">${esc(r.titulo)}</a>`
+    : `<span class="recurso-titulo">${esc(r.titulo)}</span>`;
+  const nivel = r.nivel ? `<span class="nivel ${r.nivel}">${r.nivel === 'avanzado' ? 'Avanzado' : 'Básico'}</span>` : '';
+  return `<li class="recurso">
+      <div class="recurso-cabeza">${titulo}${nivel}</div>
+      ${e ? `<span class="recurso-web">${esc(e.web)}</span>` : ''}
+      ${r.descripcion ? `<p class="recurso-desc">${inline(r.descripcion)}</p>` : ''}
+    </li>`;
+}
+
+function htmlRecursos() {
+  const cab = '<h1 class="titulo-seccion">Recursos</h1>';
+  if (!recursos) return `<section class="seccion">${cab}<p class="cargando">Cargando…</p></section>`;
+  if (recursos.error || !recursos.temas.length) {
+    return `<section class="seccion">${cab}<p class="nota">No se pudo abrir recursos/indice.json. Si estás sin conexión, abre la app una vez con internet.</p></section>`;
+  }
+  const id = recursos.temas.some((t) => t.id === ruta.arg) ? ruta.arg : temaInicialRecursos();
+  const tema = recursos.temas.find((t) => t.id === id);
+  const pestanas = `<div class="pestanas" role="tablist" aria-label="Temas">
+      ${recursos.temas.map((t) => `<a role="tab" class="pestana" href="#recursos/${encodeURIComponent(t.id)}" aria-selected="${t.id === id}" ${t.id === id ? 'id="pestana-activa"' : ''}>${esc(t.titulo)}</a>`).join('')}
+    </div>`;
+  let cuerpo;
+  if (!(id in temasRecursos)) cuerpo = '<p class="cargando">Cargando…</p>';
+  else {
+    const datosTema = temasRecursos[id];
+    let abierta = false;
+    cuerpo = '<div class="categorias">' + CATEGORIAS.map((c) => {
+      const d = datosTema?.[c.id] || { apuntes: '', recursos: [] };
+      const n = d.recursos.length;
+      const vacia = !n && !d.apuntes;
+      const meta = vacia ? 'Vacío'
+        : [d.apuntes ? 'Tus apuntes' : '', n ? `${n} ${n === 1 ? 'recurso' : 'recursos'}` : ''].filter(Boolean).join(' y ');
+      const abrir = !vacia && !abierta;
+      if (abrir) abierta = true;
+      return `<details class="categoria ${vacia ? 'vacia' : ''}" ${abrir ? 'open' : ''}>
+          <summary><span class="cat-nombre">${c.nombre}</span><span class="cat-meta">${meta}</span></summary>
+          <div class="cat-cuerpo">
+            ${d.apuntes ? `<div class="apuntes">${md(d.apuntes)}</div>` : ''}
+            ${n ? `<ul class="lista-recursos ${d.apuntes ? 'con-apuntes' : ''}">${d.recursos.map(htmlRecurso).join('')}</ul>` : ''}
+            ${vacia ? `<p class="nota">Aún no hay recursos. Añádelos en <code>recursos/${esc(tema.archivo)}</code>, en el apartado «## ${c.nombre}».</p>` : ''}
+          </div>
+        </details>`;
+    }).join('') + '</div>';
+  }
+  return `<section class="seccion">${cab}${pestanas}${cuerpo}</section>`;
 }
 
 /* ========= Perfil ========= */

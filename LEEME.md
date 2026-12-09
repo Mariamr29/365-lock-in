@@ -10,8 +10,8 @@ Reto diario de climate quant (energía, carbono, estadística y finanzas sosteni
 | `estilos.css` | El diseño. |
 | `app.js` | La lógica: retos, puntos, racha y comodín. |
 | `nube.js` | Las cuentas y la copia en la nube (Supabase). |
-| `secciones.js` | La barra de abajo y las secciones Progreso, Archivo, Biblioteca y Perfil. |
-| `biblioteca/` | Los 7 capítulos de teoría, uno por día de la semana. |
+| `secciones.js` | La barra de abajo y las secciones Progreso, Archivo, Recursos y Perfil. |
+| `recursos/` | Un archivo por tema con tus apuntes y enlaces. |
 | `config.js` | Dirección y clave pública de tu proyecto de Supabase. |
 | `supabase.sql` | Crea la tabla del progreso en Supabase (se usa una sola vez). |
 | `sw.js` y `manifest.json` | Hacen que se pueda instalar y que funcione sin conexión. |
@@ -31,12 +31,24 @@ La app también sigue leyendo los retos del formato antiguo (8 apartados con una
 - **Hoy**: el reto del día.
 - **Progreso**: la franja de 365 días (desde el 9 de diciembre de 2026), puntos, racha, multiplicador, comodín y el % de acierto por tema. El tema sale de la línea `Tema:` del reto, sin el día ni el bloque.
 - **Archivo**: los retos pasados. Los que tienen alguna pregunta fallada llevan la etiqueta «Para repasar». Al tocar uno se abre para repetirlo, sin sumar puntos.
-- **Biblioteca**: 7 capítulos, uno por día de la semana.
+- **Recursos**: una pestaña por tema, con tus apuntes y enlaces ordenados por tipo (teoría, artículos, libros, fuentes oficiales, podcasts y vídeos).
 - **Perfil**: tu cuenta, los logros y las reglas de puntuación.
 
-## Añadir contenido a la Biblioteca
+## Añadir recursos
 
-Cada capítulo es un archivo de la carpeta `biblioteca/` (`lunes.md`, `martes.md`…). Tiene tres apartados: `## Teoría`, `## Papers` y `## Fuentes oficiales`. Escribe la teoría en Markdown y los papers y fuentes como enlaces `- [Nombre](https://…)`. Mira `biblioteca/PLANTILLA.md`. Para cambiar el título de un capítulo, edita `biblioteca/indice.json`.
+Cada tema es un archivo de la carpeta `recursos/` (por ejemplo `recursos/mercado-de-carbono.md`). Dentro hay seis apartados: `## Teoría`, `## Artículos y papers`, `## Manuales y libros`, `## Fuentes oficiales y datos`, `## Podcasts` y `## Vídeos`.
+
+- **Tus apuntes:** escríbelos justo debajo de `## Teoría`, antes del primer recurso. Se leen sin conexión.
+- **Un recurso:** copia este bloque en el apartado que toque y cambia el texto:
+
+```
+### Título del recurso
+Enlace: https://...
+Nivel: básico
+Descripción: Una línea que explique de qué trata.
+```
+
+El nivel es `básico` o `avanzado`. Los apartados sin nada salen en gris. Tienes un ejemplo de cada tipo en `recursos/PLANTILLA.md`. Para cambiar el nombre o el orden de las pestañas, edita `recursos/indice.json`.
 
 ## Ver la app en el ordenador
 

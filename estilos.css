@@ -461,30 +461,64 @@ body.sin-barra .barra { display: none; }
 .aviso-repaso p { margin: 0; }
 .aviso-repaso a { font-weight: 600; }
 
-/* Biblioteca */
-.capitulos { list-style: none; padding: 0; margin: 14px 0 0; }
-.fila-capitulo {
-  display: grid; grid-template-columns: 92px 1fr; gap: 2px 12px;
-  padding: 14px 0; border-top: 1px solid var(--linea);
-  color: inherit; text-decoration: none;
+/* Recursos */
+.pestanas {
+  display: flex; gap: 22px;
+  margin: 0 -18px 4px; padding: 0 18px;
+  overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 18px; scrollbar-width: none;
+  border-bottom: 1px solid var(--linea);
+  font-family: var(--sans);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+          mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
-.cap-dia { font-family: var(--sans); font-size: 14px; color: var(--tinta-2); grid-row: span 2; padding-top: 2px; }
-.cap-hoy {
-  display: block; width: fit-content; margin-top: 4px;
-  font-size: 11px; font-weight: 600; color: var(--pino); background: var(--hielo);
-  padding: 1px 7px; border-radius: 4px;
+.pestanas::-webkit-scrollbar { display: none; }
+.pestana {
+  flex: none; scroll-snap-align: start; white-space: nowrap;
+  padding: 10px 0 9px; margin-bottom: -1px;
+  font-size: 15px; color: var(--tinta-2); text-decoration: none;
+  border-bottom: 2px solid transparent;
 }
-.cap-titulo { font-family: var(--serif); font-weight: 600; font-size: 18px; line-height: 1.3; }
-.cap-estado { font-family: var(--sans); font-size: 13px; color: var(--tinta-2); }
-.volver { display: inline-block; font-family: var(--sans); font-size: 15px; font-weight: 600; padding: 6px 0 10px; }
-.volver::before { content: "‹ "; }
-.titulo-capitulo { font-family: var(--serif); font-weight: 600; font-size: 30px; line-height: 1.15; margin: 0 0 14px; }
-.vacio {
-  margin-top: 18px; padding: 16px; border: 1px dashed var(--linea); border-radius: var(--radio);
+.pestana:last-child { margin-right: 28px; }
+.pestana[aria-selected="true"] { color: var(--tinta); font-weight: 600; border-bottom-color: var(--pino); }
+.categorias { margin-top: 6px; }
+.categoria { border-bottom: 1px solid var(--linea); }
+.categoria summary {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 54px; padding: 8px 0; cursor: pointer; list-style: none;
+  font-family: var(--sans);
 }
-.vacio p:first-child { margin-top: 0; }
-.vacio .nota { margin-bottom: 0; }
-.texto-capitulo p, .fuentes p { margin: 0 0 12px; }
+.categoria summary::-webkit-details-marker { display: none; }
+.categoria summary::before {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 2px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s;
+}
+.categoria[open] summary::before { transform: rotate(45deg); }
+.cat-nombre { font-size: 16px; font-weight: 600; flex: 1; }
+.cat-meta { font-size: 13px; color: var(--tinta-2); text-align: right; }
+.categoria.vacia summary { color: var(--tinta-2); }
+.categoria.vacia .cat-nombre { font-weight: 400; }
+.cat-cuerpo { padding: 0 0 14px 22px; }
+.apuntes { padding-bottom: 6px; }
+.apuntes p { margin: 0 0 12px; }
+.apuntes h4 { font-family: var(--sans); font-size: 15px; margin: 14px 0 6px; }
+.lista-recursos { list-style: none; padding: 0; margin: 0; }
+.recurso { padding: 12px 0; border-top: 1px solid var(--linea); }
+.lista-recursos .recurso:first-child { border-top: none; padding-top: 2px; }
+.lista-recursos.con-apuntes .recurso:first-child { border-top: 1px dashed var(--linea); padding-top: 12px; }
+.recurso-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.recurso-titulo { font-family: var(--serif); font-weight: 600; font-size: 17px; line-height: 1.3; color: var(--tinta); }
+a.recurso-titulo { color: var(--pino); }
+.nivel {
+  flex: none; margin-top: 2px;
+  font-family: var(--sans); font-size: 12px; font-weight: 600;
+  padding: 1px 8px; border-radius: 4px;
+}
+.nivel.basico { background: var(--hielo); color: var(--pino); }
+.nivel.avanzado { background: var(--ambar-fondo); color: var(--ambar-texto); }
+.recurso-web { display: block; font-family: var(--sans); font-size: 12px; color: var(--tinta-2); margin-top: 2px; }
+.recurso-desc { margin: 4px 0 0; font-size: 16px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .categoria summary::before { transition: none; } }
 
 /* Perfil */
 .cuenta-logros { font-weight: 400; color: var(--tinta-2); font-size: 14px; margin-left: 6px; }

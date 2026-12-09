@@ -605,6 +605,7 @@ function render(irA) {
   }
   if (ruta.seccion === 'perfil') pintarCuenta();
   ui.celebrar = false;
+  if (ruta.seccion === 'recursos') $('pestana-activa')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (irA) $(irA)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -1078,7 +1079,7 @@ async function arrancar() {
   // Lee los retos pasados (para Progreso y Archivo) y los deja guardados para usarlos sin conexión.
   cargarTodos().then((nuevos) => { if (nuevos && ['progreso', 'archivo', 'perfil'].includes(ruta.seccion)) render(); });
   indice.filter((e) => e.fecha > hoyISO()).forEach((e) => fetch('retos/' + encodeURIComponent(e.archivo)).catch(() => {}));
-  cargarBiblioteca().catch(() => {});
+  cargarRecursos().catch(() => {});
 }
 
 if (typeof document !== 'undefined') {

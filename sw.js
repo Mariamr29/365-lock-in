@@ -1,7 +1,7 @@
 /* Guarda la app en el móvil para que funcione sin conexión.
    Siempre intenta descargar la versión nueva; si no hay red (o tarda), usa la guardada.
    Si cambias el diseño o el código, sube el número de VERSION. */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE = '365-lock-in-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'estilos.css', 'config.js', 'nube.js', 'secciones.js', 'app.js', 'manifest.json',
@@ -20,9 +20,9 @@ self.addEventListener('install', (e) => {
       await cache.addAll((j.retos || []).map((a) => 'retos/' + encodeURIComponent(a)));
     } catch (err) { /* se descargarán al abrir la app */ }
     try {
-      const b = await (await fetch('biblioteca/indice.json', { cache: 'no-cache' })).json();
-      await cache.addAll(['biblioteca/indice.json', ...(b.capitulos || []).map((c) => 'biblioteca/' + encodeURIComponent(c.archivo))]);
-    } catch (err) { /* se descargará al abrir la Biblioteca */ }
+      const b = await (await fetch('recursos/indice.json', { cache: 'no-cache' })).json();
+      await cache.addAll(['recursos/indice.json', ...(b.temas || []).map((t) => 'recursos/' + encodeURIComponent(t.archivo))]);
+    } catch (err) { /* se descargará al abrir Recursos */ }
     await self.skipWaiting();
   })());
 });

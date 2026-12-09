@@ -1,0 +1,12 @@
+{
+  "nota": "Los temas de Recursos, en el orden de las pestañas. Cada tema tiene su archivo .md en esta carpeta (mira PLANTILLA.md).",
+  "temas": [
+    { "id": "energia-y-gas", "titulo": "Energía y gas", "archivo": "energia-y-gas.md" },
+    { "id": "probabilidad-y-estadistica", "titulo": "Probabilidad y estadística", "archivo": "probabilidad-y-estadistica.md" },
+    { "id": "mercado-de-carbono", "titulo": "Mercado de carbono", "archivo": "mercado-de-carbono.md" },
+    { "id": "riesgo-fisico", "titulo": "Riesgo físico", "archivo": "riesgo-fisico.md" },
+    { "id": "finanzas-sostenibles", "titulo": "Finanzas sostenibles", "archivo": "finanzas-sostenibles.md" },
+    { "id": "metodos-cuantitativos", "titulo": "Métodos cuantitativos", "archivo": "metodos-cuantitativos.md" },
+    { "id": "macro-y-energia", "titulo": "Macro y energía", "archivo": "macro-y-energia.md" }
+  ]
+}

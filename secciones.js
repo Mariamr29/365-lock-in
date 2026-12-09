@@ -57,7 +57,12 @@ async function alCambiarRuta() {
   } else {
     render();
     const seccion = ruta.seccion;
-    const listo = Promise.all([cargarRecursos().catch(() => false), cargarTodos()]).then((x) => x.some(Boolean));
+    const listo = Promise.all([cargarRecursos().catch(() => false), cargarTodos()]).then((x) => {
+      // Con los retos pasados cargados, lo fallado entra en el repaso.
+      const nuevo = typeof sincronizarRepaso === 'function' && !MODO_PRUEBA && sincronizarRepaso();
+      if (nuevo) persistir();
+      return x.some(Boolean) || nuevo;
+    });
     if (await listo && ruta.seccion === seccion) render();
   }
 }
@@ -234,6 +239,10 @@ function htmlProgreso() {
 function htmlArchivo() {
   const hoy = hoyISO();
   const it = prefIt;
+  // Lo que queda por aprender en el repaso espaciado (de este itinerario y de los puentes).
+  const conRepaso = typeof elementosRepaso === 'function';
+  const pendientes = conRepaso ? elementosRepaso().filter((x) => !x.aprendido && (x.it === it || x.it === 'puente')) : [];
+  const verRepaso = conRepaso && filtroArchivo.ver === 'repasar';
   const filas = indice.filter((e) => e.fecha <= hoy && (e.it === it || e.it === 'puente')).slice().reverse().map((e) => {
     const rt = retosCache[claveArchivo(e)];
     const r = registroDe(e.it, e.fecha);
@@ -243,11 +252,12 @@ function htmlArchivo() {
     else if (empezado(r)) { estado = 'A medias'; clase = 'medias'; }
     else if (e.fecha === hoy) { estado = 'Pendiente'; clase = 'pendiente'; }
     else { estado = 'Sin hacer'; clase = 'sin-hacer'; }
-    return { e, rt, estado, clase, repasar: resp.some((x) => !x.ok), tema: temaDeReto(rt, e.it) };
+    const repasar = conRepaso ? pendientes.some((x) => x.it === e.it && x.fecha === e.fecha) : resp.some((x) => !x.ok);
+    return { e, rt, estado, clase, repasar, tema: temaDeReto(rt, e.it) };
   });
   const temas = [...new Set(filas.map((f) => f.tema).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const visibles = filas.filter((f) => (filtroArchivo.ver !== 'repasar' || f.repasar) && (!filtroArchivo.tema || f.tema === filtroArchivo.tema));
-  const nRepasar = filas.filter((f) => f.repasar).length;
+  const nRepasar = conRepaso ? pendientes.length : filas.filter((f) => f.repasar).length;
 
   let lista = '', mesActual = '';
   for (const f of visibles) {
@@ -283,16 +293,18 @@ function htmlArchivo() {
   return `<section class="seccion">
       <h1 class="titulo-seccion">Archivo</h1>
       ${htmlSelectorIt('archivo')}
-      <p class="nota">Toca un reto pasado para repetirlo. Los repasos no suman puntos ni cambian tu racha.</p>
+      <p class="nota">${verRepaso
+        ? 'Lo que fallaste vuelve a salir en «Repaso de hoy»: al día siguiente y, si lo aciertas, a los 3, 7 y 21 días.'
+        : 'Toca un reto pasado para repetirlo. Repetirlo no suma puntos ni cambia tu racha.'}</p>
       <div class="filtros" role="group" aria-label="Filtrar retos">
         <button class="filtro" data-accion="filtro-ver" data-valor="todos" aria-pressed="${filtroArchivo.ver === 'todos'}">Todos</button>
         <button class="filtro" data-accion="filtro-ver" data-valor="repasar" aria-pressed="${filtroArchivo.ver === 'repasar'}">Para repasar${nRepasar ? ` (${nRepasar})` : ''}</button>
-        ${temas.length > 1 ? `<select id="filtro-tema" class="filtro-tema" aria-label="Filtrar por tema">
+        ${temas.length > 1 && !verRepaso ? `<select id="filtro-tema" class="filtro-tema" aria-label="Filtrar por tema">
             <option value="">Todos los temas</option>
             ${temas.map((t) => `<option value="${esc(t)}" ${t === filtroArchivo.tema ? 'selected' : ''}>${esc(t)}</option>`).join('')}
           </select>` : ''}
       </div>
-      ${lista}${vacio}
+      ${verRepaso ? htmlListaRepaso(it) : lista + vacio}
     </section>`;
 }
 
@@ -585,6 +597,7 @@ function htmlPerfil() {
         <li>Responder todas las avanzadas: +10. Acertarlas todas: +10.</li>
         <li>Responder la pregunta de comprobación, o terminar las flashcards en Quant: +5.</li>
         <li>Cada reto da hasta 50 puntos; el reto puente de los domingos, hasta 30. Todo suma en un solo total.</li>
+        <li>Repaso de hoy: +2 por cada elemento repasado, aciertes o no, hasta 10 al día, con el multiplicador de racha. El repaso no mantiene la racha por sí solo.</li>
         <li>La racha es común: el día cuenta al terminar el nivel básico de al menos un reto, de Quant o de Clima.</li>
         <li>Los sábados, Quant tiene examen semanal en lugar de tema nuevo.</li>
         <li>Racha de días seguidos: x1,25 desde 7 días, x1,5 desde 14 y x2 desde 30.</li>

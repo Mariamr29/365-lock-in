@@ -50,7 +50,7 @@ let abierto = null;                 // en Hoy: la tarjeta desplegada (itinerario
 let enTarjeta = false;              // true mientras se pinta un reto dentro de su tarjeta de Hoy
 let fechaCargada = null;
 let vista = { tipo: 'cargando' };
-const ui = { pista: false, msg: { b: null, a: null, q: null }, celebrar: false, fcVuelta: false };
+const ui = { pista: false, msg: { b: null, a: null, q: null, r: null }, celebrar: false, fcVuelta: false, rVuelta: false, rVisto: null };
 
 /* Otras partes de la app (p. ej. la nube) pueden escuchar cuándo se guarda. */
 const alGuardar = [];
@@ -69,6 +69,7 @@ function guardarLocal() {
 
 function persistir() {
   if (sinPuntos()) return;
+  if (typeof sincronizarRepaso === 'function') sincronizarRepaso();   // lo fallado entra en el repaso
   guardarLocal();
   alGuardar.forEach((f) => f());
 }
@@ -349,7 +350,24 @@ function puntosBase(r) {
 function calcularEstado(historial, fechasRetos, hoy) {
   const res = {
     total: 0, racha: 0, hechoHoy: false, diasHechos: 0, mejorRacha: 0, comodines: new Set(), cubiertos: new Set(), fallados: new Set(),
-    puntosDia: {}, multDia: {}, puntosIt: { quant: 0, clima: 0, puente: 0 }, puntosReg: {},
+    puntosDia: {}, multDia: {}, puntosIt: { quant: 0, clima: 0, puente: 0, repaso: 0 }, puntosReg: {},
+  };
+  // El repaso suma +2 por elemento (máximo 10 al día), con el multiplicador si ese día hiciste un reto.
+  // No mantiene la racha por sí solo.
+  const repasoDia = {};
+  for (const [k, s] of Object.entries(historial || {})) {
+    if (!k.startsWith('repasodia:') || !s?.res) continue;
+    const f = k.slice(10);
+    if (f <= hoy) repasoDia[f] = Math.min(10, 2 * Object.keys(s.res).length);
+  }
+  const sumarRepaso = () => {
+    for (const [f, base] of Object.entries(repasoDia)) {
+      if (!base) continue;
+      const p = base * (res.multDia[f] || 1);
+      res.puntosIt.repaso += p;
+      res.puntosDia[f] = (res.puntosDia[f] || 0) + p;
+      res.total += p;
+    }
   };
   const porDia = {};
   for (const [k, r] of Object.entries(historial || {})) {
@@ -359,7 +377,7 @@ function calcularEstado(historial, fechasRetos, hoy) {
   }
   const hecho = (f) => (porDia[f] || []).some((x) => x.r.intento);
   const hechos = Object.keys(porDia).filter(hecho).sort();
-  if (!hechos.length) return res;
+  if (!hechos.length) { sumarRepaso(); return res; }
   const dias = [...new Set([...fechasRetos, ...hechos])].filter((f) => f >= hechos[0] && f <= hoy).sort();
   let racha = 0, hueco = [];
   const cerrarHueco = () => {
@@ -392,6 +410,7 @@ function calcularEstado(historial, fechasRetos, hoy) {
   cerrarHueco();
   res.racha = racha;
   res.hechoHoy = hecho(hoy);
+  sumarRepaso();
   return res;
 }
 
@@ -733,6 +752,7 @@ function actualizarPuntos() {
 /* ========= Acciones ========= */
 function comprobar(clave) {
   if (clave === 'q') { comprobarNueva(); return; }
+  if (clave === 'r') { comprobarRepaso(); return; }
   const r = registro();
   const p = clave === 'b' ? reto.basica : reto.avanzada;
   if (r.paso !== (clave === 'b' ? 'basica' : 'avanzada')) return;
@@ -1092,7 +1112,7 @@ function mensajeError(e) {
   return e instanceof TypeError ? 'Parece que no hay conexión y este reto aún no está guardado en el móvil. Ábrelo una vez con internet.' : e.message;
 }
 
-function reiniciarUi() { ui.pista = false; ui.msg = { b: null, a: null, q: null }; ui.fcVuelta = false; }
+function reiniciarUi() { ui.pista = false; ui.msg = { b: null, a: null, q: null, r: null }; ui.fcVuelta = false; ui.rVuelta = false; ui.rVisto = null; }
 
 async function abrirReto(entrada, ctx = 'hoy') {
   contexto = ctx;
@@ -1118,6 +1138,7 @@ function etiqueta(e) {
 const CLAVE_ABIERTO = '365lockin.abierto';
 
 function abrirTarjeta(it) {
+  if (it === 'repaso') { abierto = 'repaso'; reiniciarUi(); return; }
   const t = vista.tarjetas?.find((x) => x.e.it === it);
   if (!t || !t.reto) { abierto = t ? it : null; return; }
   abierto = it; reto = t.reto; fechaReto = t.e.fecha; itReto = it;
@@ -1159,11 +1180,13 @@ function htmlTarjetaHoy(t) {
 
 function htmlHoy() {
   const est = estadoActual();
+  const repaso = typeof htmlTarjetaRepaso === 'function' ? htmlTarjetaRepaso() : '';
   return `<section class="seccion hoy">
       <p class="fecha">${esc(fechaLarga(fechaCargada))}</p>
       <h1 class="titulo-seccion">Hoy</h1>
-      <div class="tarjetas-hoy">${vista.tarjetas.map(htmlTarjetaHoy).join('')}</div>
-      <p class="nota nota-racha">${est.hechoHoy ? 'Hoy ya cuenta para tu racha.' : 'Termina el nivel básico de un reto y hoy contará para tu racha.'}</p>
+      ${vista.tarjetas.length ? '' : `<div class="panel sin-reto-hoy"><h2>Hoy no hay reto</h2>${vista.sinReto || ''}</div>`}
+      <div class="tarjetas-hoy">${vista.tarjetas.map(htmlTarjetaHoy).join('')}${repaso}</div>
+      ${vista.tarjetas.length ? `<p class="nota nota-racha">${est.hechoHoy ? 'Hoy ya cuenta para tu racha.' : 'Termina el nivel básico de un reto y hoy contará para tu racha.'}${repaso ? ' El repaso suma puntos, pero no cuenta para la racha.' : ''}</p>` : ''}
     </section>`;
 }
 
@@ -1188,34 +1211,35 @@ async function iniciarVista() {
     return;
   }
   const deHoy = ORDEN_IT.map((it) => indice.find((e) => e.it === it && e.fecha === fechaCargada)).filter(Boolean);
-  if (deHoy.length) {
-    vista = { tipo: 'cargando' }; render();
-    const tarjetas = await Promise.all(deHoy.map(async (e) => {
-      try { return { e, reto: await obtenerReto(e) }; } catch (err) { return { e, reto: null, error: mensajeError(err) }; }
-    }));
-    vista = { tipo: 'hoy', tarjetas };
-    let guardado = '';
-    try { guardado = localStorage.getItem(CLAVE_ABIERTO) || ''; } catch (e) { /* sin almacenamiento */ }
-    const [fechaG, itG] = guardado.split('|');
-    abierto = null;
-    if (fechaG === fechaCargada && tarjetas.some((t) => t.e.it === itG)) abrirTarjeta(itG);
-    else if (tarjetas.length === 1) abrirTarjeta(tarjetas[0].e.it);
-    render();
-    return;
+  vista = { tipo: 'cargando' }; render();
+  // Los retos pasados hacen falta para el repaso (y se quedan guardados para usarlos sin conexión).
+  await cargarTodos().catch(() => {});
+  if (typeof sincronizarRepaso === 'function') {
+    if (sincronizarRepaso()) persistir();
+    sesionRepaso(true);
   }
+  const tarjetas = await Promise.all(deHoy.map(async (e) => {
+    try { return { e, reto: await obtenerReto(e) }; } catch (err) { return { e, reto: null, error: mensajeError(err) }; }
+  }));
+  const hayRepaso = typeof sesionRepaso === 'function' && !!sesionRepaso();
   const proximo = indice.find((e) => e.fecha > fechaCargada);
-  vista = {
-    tipo: 'sin-reto',
-    html: proximo
-      ? `<p>El próximo reto es el <strong>${esc(fechaLarga(proximo.fecha))}</strong>.</p><p class="nota">Un día sin reto publicado no rompe tu racha.</p>`
-      : '<p>Todavía no hay más retos publicados.</p><p class="nota">Un día sin reto publicado no rompe tu racha.</p>',
-  };
+  const sinReto = proximo
+    ? `<p>El próximo reto es el <strong>${esc(fechaLarga(proximo.fecha))}</strong>.</p><p class="nota">Un día sin reto publicado no rompe tu racha.</p>`
+    : '<p>Todavía no hay más retos publicados.</p><p class="nota">Un día sin reto publicado no rompe tu racha.</p>';
+  if (!tarjetas.length && !hayRepaso) { vista = { tipo: 'sin-reto', html: sinReto }; render(); return; }
+  vista = { tipo: 'hoy', tarjetas, sinReto };
+  let guardado = '';
+  try { guardado = localStorage.getItem(CLAVE_ABIERTO) || ''; } catch (e) { /* sin almacenamiento */ }
+  const [fechaG, itG] = guardado.split('|');
+  abierto = null;
+  if (fechaG === fechaCargada && (tarjetas.some((t) => t.e.it === itG) || (itG === 'repaso' && hayRepaso))) abrirTarjeta(itG);
+  else if (tarjetas.length === 1 && !hayRepaso) abrirTarjeta(tarjetas[0].e.it);
   render();
 }
 
 async function iniciar() {
   ruta = leerRuta();
-  Object.assign(acciones, accionesSecciones);
+  Object.assign(acciones, accionesSecciones, typeof accionesRepaso === 'object' ? accionesRepaso : {});
   window.addEventListener('hashchange', () => { alCambiarRuta(); });
   document.addEventListener('change', (e) => {
     if (e.target.id === 'filtro-tema') { filtroArchivo.tema = e.target.value; render(); }

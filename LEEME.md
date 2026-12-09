@@ -50,6 +50,16 @@ Hay dos itinerarios, cada uno con su color: **Quant** en azul acero y **Clima** 
 - **Recursos**: selector «Quant | Clima» (recuerda el último que usaste), un buscador que busca en los dos y la línea «Tema: …» para elegir el tema. Debajo, tus apuntes y enlaces ordenados por tipo.
 - **Perfil**: tu cuenta, los logros y las reglas de puntuación.
 
+## Repaso espaciado
+
+Lo que fallas vuelve a salir hasta que lo sepas. Entra en el repaso:
+
+- cada flashcard que marcas como «No la sabía»;
+- cada pregunta que no aciertas a la primera, o en la que te rindes (en Quant, Clima, exámenes y puentes);
+- la pregunta de comprobación, si la fallas.
+
+Sale en Hoy, en la tarjeta **Repaso de hoy**: al día siguiente de fallarlo y, si lo aciertas, a los 3, 7 y 21 días. Si lo aciertas en la etapa de 21 días, queda **aprendido**; si lo fallas, vuelve a empezar. Como máximo salen 10 al día, primero los que llevan más tiempo esperando. Cada elemento repasado suma +2 puntos (hasta 10 al día), pero el repaso no mantiene la racha. En Archivo, **Para repasar** muestra cuándo vuelve cada uno y cuántos has aprendido. Solo se repasan los retos con el formato de varias preguntas.
+
 ## Añadir recursos
 
 Cada tema es un archivo de `recursos/clima/` o `recursos/quant/` (por ejemplo `recursos/quant/riesgo-de-mercado.md`). Dentro hay seis apartados: `## Teoría`, `## Artículos y papers`, `## Manuales y libros`, `## Fuentes oficiales y datos`, `## Podcasts` y `## Vídeos`.

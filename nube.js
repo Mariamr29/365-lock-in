@@ -149,7 +149,18 @@ const Nube = (() => {
 
   function fusionar(h1, h2) {
     const out = {};
-    for (const f of new Set([...Object.keys(h1 || {}), ...Object.keys(h2 || {})])) out[f] = fusionarRegistro(h1?.[f], h2?.[f]);
+    for (const f of new Set([...Object.keys(h1 || {}), ...Object.keys(h2 || {})])) {
+      const a = h1?.[f], b = h2?.[f];
+      if (f.startsWith('repaso:')) out[f] = !a ? b : !b ? a : (b.rev || 0) > (a.rev || 0) ? b : a;   // manda el más repasado
+      else if (f.startsWith('repasodia:')) {
+        if (!a || !b) out[f] = a || b;
+        else {
+          const res = { ...(b.res || {}), ...(a.res || {}) };
+          const ids = (a.ids || []).length >= (b.ids || []).length ? a.ids : b.ids;
+          out[f] = { ids: [...new Set([...(ids || []), ...Object.keys(res)])], res };
+        }
+      } else out[f] = fusionarRegistro(a, b);
+    }
     return out;
   }
 

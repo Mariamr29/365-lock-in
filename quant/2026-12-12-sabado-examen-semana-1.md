@@ -10,8 +10,9 @@ Diez preguntas sobre los temas de esta semana. Primero cinco básicas y después
 
 Repasa antes, si quieres:
 
-- Tema 1, jueves: el precio como proceso aleatorio (Markov, Wiener, lognormal y Monte Carlo).
-- Tema 2, viernes: forwards, calls y puts, moneyness, paridad put-call y estrategias.
+- Tema 1, miércoles: el precio como proceso aleatorio (Markov, Wiener, lognormal y Monte Carlo).
+- Tema 2, jueves: forwards, calls y puts, moneyness, paridad put-call y estrategias.
+- Tema 3, viernes: réplica del forward, arbitraje y valoración neutral al riesgo.
 
 ## 3. Preguntas
 
@@ -37,15 +38,15 @@ Solución:
 2. La desviación típica sería √2.
 
 ### Pregunta 3 · Básica
-**Tema 1.** ¿Cuál de estas características del mercado real SÍ recoge el browniano geométrico con σ constante?
+**Tema 3.** Una acción sin dividendos vale 50 € y el tipo libre de riesgo es del 2 % anual (continuo). ¿Cuál es el precio forward justo a 2 años?
 
-- [ ] Que la volatilidad llega en rachas.
-- [ ] Que las caídas fuertes son más frecuentes de lo que dice la normal.
-- [x] Que el precio nunca puede ser negativo.
-
+Respuesta: 52,04
+Unidad: €
+Tolerancia: 2 %
 Solución:
-1. El modelo trabaja con rendimientos y el precio es lognormal, así que siempre es positivo.
-2. Las rachas de volatilidad y las colas gruesas son justo lo que este modelo no recoge.
+1. F = S_0·e^(rT) = 50 × e^(0,02 × 2) = 50 × e^0,04.
+2. F = 52,04 €.
+3. Es lo que cuesta replicarlo: pedir 50 € prestados, comprar la acción y devolver el préstamo con intereses.
 
 ### Pregunta 4 · Básica
 **Tema 2.** Compras una put con strike 40 € por una prima de 3 €. Al vencimiento la acción vale 33 €. ¿Cuál es tu beneficio neto?
@@ -81,15 +82,15 @@ Solución:
 4. Con una volatilidad alta, la corrección de Itô se come casi toda la deriva.
 
 ### Pregunta 7 · Avanzada
-**Tema 1.** Con la misma acción (50 €, μ = 6 %, σ = 30 %), un Monte Carlo a 1 año sortea Z = 1. ¿Qué precio final da ese escenario?
+**Tema 3.** Una acción vale 80 € y dentro de un periodo puede valer 100 € o 70 €. El tipo de interés es 0. ¿Cuánto vale hoy una put europea con strike 80 € que vence en ese periodo?
 
-Respuesta: 68,51
+Respuesta: 6,67
 Unidad: €
 Tolerancia: 2 %
 Solución:
-1. Parte fija: 0,06 − 0,045 = 0,015.
-2. Parte aleatoria: 0,30 × 1 × 1 = 0,30.
-3. S_T = 50 × e^0,315 = 68,51 €.
+1. Probabilidad neutral al riesgo de subir: 80 = 100·q + 70·(1 − q), así que q = 10/30 = 1/3.
+2. La put paga 0 si sube y 80 − 70 = 10 € si baja.
+3. Valor: 10 × (1 − 1/3) = 10 × 2/3 = 6,67 €.
 
 ### Pregunta 8 · Avanzada
 **Tema 2.** Montas un *bull call spread*: compras una call con strike 100 € por 8 € y vendes una call con strike 110 € por 3 €. Al vencimiento la acción vale 120 €. ¿Cuál es tu beneficio neto?
@@ -145,8 +146,11 @@ Pérdidas grandes si el precio se hunde: como máximo, el strike menos la prima 
 ### ¿Qué ganas y qué pierdes con un bull call spread frente a una call sola?
 Pagas menos prima porque vendes la call de strike alto, pero tu ganancia queda limitada a la diferencia entre strikes.
 
+### Precio de una opción con la medida neutral al riesgo.
+V_0 = e^(−rT)·E_Q[pago]: valor esperado con las probabilidades Q, descontado al tipo libre de riesgo.
+
 ## 5. Concepto clave
-Esta semana: el precio se modela como un browniano geométrico (lognormal, incertidumbre que crece con √T) y los derivados se dividen en lineales (forwards y futuros) y no lineales (opciones). La paridad put-call conecta los dos mundos.
+Esta semana: el precio se modela como un browniano geométrico (lognormal, incertidumbre que crece con √T) y los derivados se dividen en lineales (forwards y futuros) y no lineales (opciones). La paridad put-call conecta los dos mundos, y la réplica da el precio justo: valor esperado con la medida neutral al riesgo, descontado.
 
 ## 6. Fuentes
 - [CNMV: Qué debe saber de opciones y futuros (guía en español)](https://cnmv.es/DOCPORTAL/Publicaciones/Guias/GUIA_OPCYFUT.PDF)

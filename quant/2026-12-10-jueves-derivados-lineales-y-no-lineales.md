@@ -1,4 +1,4 @@
-# Reto Quant · Viernes 11 de diciembre de 2026
+# Reto Quant · Jueves 10 de diciembre de 2026
 
 ## 1. Título y tema
 Título: Forwards, calls y puts: lineal frente a no lineal

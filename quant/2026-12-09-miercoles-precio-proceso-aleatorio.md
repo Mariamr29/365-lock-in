@@ -1,4 +1,4 @@
-# Reto Quant · Jueves 10 de diciembre de 2026
+# Reto Quant · Miércoles 9 de diciembre de 2026
 
 ## 1. Título y tema
 Título: El precio como proceso aleatorio
@@ -88,7 +88,7 @@ Solución:
 2. Que S_T > 100 equivale a que ln S_T > ln 100.
 3. Distancia en desviaciones típicas: 0,06 / 0,20 = 0,3.
 4. Φ(0,3) = 0,618, es decir, un 61,8 %.
-5. Ojo: esta es una probabilidad "real". Cuando valoremos opciones no usaremos μ, sino el tipo de interés (la medida neutral al riesgo). Lo verás el lunes.
+5. Ojo: esta es una probabilidad "real". Cuando valoremos opciones no usaremos μ, sino el tipo de interés (la medida neutral al riesgo). Lo verás el viernes.
 
 ### Pregunta 5 · Avanzada
 Haces una simulación de Monte Carlo a 1 año de la misma acción y el ordenador sortea Z = −1,2. ¿Qué precio final sale en ese escenario?

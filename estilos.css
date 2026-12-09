@@ -796,8 +796,10 @@ body.con-visor { overflow: hidden; }
   margin: 4px 0 18px; padding: 10px 14px; border: 1px solid var(--linea); border-radius: 8px;
   font-family: var(--sans); font-size: 14px;
 }
-.indice-md p { margin: 0 0 4px; font-weight: 600; color: var(--tinta-2); }
-.indice-md ol { margin: 0; padding: 0; list-style: none; }
+.indice-md summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--pino); }
+.indice-md ol { margin: 4px 0 4px; padding: 0; list-style: none; }
+.indice-md .indice-parte a { padding-top: 12px; font-weight: 600; font-size: 12px; letter-spacing: .02em; color: var(--tinta-2); }
+.indice-md .indice-parte:first-child a { padding-top: 2px; }
 .indice-md li { margin: 0; }
 .indice-md a { display: block; padding: 6px 0; color: var(--pino); text-decoration: none; }
 .indice-md a:hover { text-decoration: underline; }

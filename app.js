@@ -263,8 +263,9 @@ function md(texto) {
   cerrar();
   if (codigo) html += htmlCodigo(codigo, lenguaje);   // bloque sin cerrar: se muestra igual
   if (subtitulos.length > 4) {
-    html = `<nav class="indice-md" aria-label="En esta teoría"><p>En esta teoría</p><ol>${subtitulos
-      .map((s) => `<li><a href="#${s.id}" data-accion="ir-subtitulo" data-id="${s.id}">${inline(s.texto)}</a></li>`).join('')}</ol></nav>` + html;
+    const apartados = subtitulos.filter((s) => !/^parte\b/i.test(s.texto)).length;
+    html = `<details class="indice-md"><summary>En esta teoría · ${apartados} apartados</summary><nav aria-label="En esta teoría"><ol>${subtitulos
+      .map((s) => `<li${/^parte\b/i.test(s.texto) ? ' class="indice-parte"' : ''}><a href="#${s.id}" data-accion="ir-subtitulo" data-id="${s.id}">${inline(s.texto)}</a></li>`).join('')}</ol></nav></details>` + html;
   }
   return html;
 }

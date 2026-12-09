@@ -26,7 +26,7 @@ let reto = null;                    // reto abierto, ya interpretado
 let fechaReto = null;
 let fechaCargada = null;
 let vista = { tipo: 'cargando' };
-const ui = { pista: false, msg: { b: null, a: null }, celebrar: false };
+const ui = { pista: false, msg: { b: null, a: null, q: null }, celebrar: false };
 
 /* Otras partes de la app (p. ej. la nube) pueden escuchar cuándo se guarda. */
 const alGuardar = [];
@@ -54,6 +54,8 @@ function registroVacio() {
     paso: 'basica', intento: false, acierto: false, intentosB: 0,
     razonamiento: '', intentosA: 0, aciertoA: false, comprobacion: null,
     ultima: { b: '', a: '' },
+    // Formato nuevo: fase del recorrido, pregunta actual y estado de cada pregunta.
+    fase: 'teoria', actual: 0, avanzado: null, q: [],
   };
 }
 
@@ -62,6 +64,9 @@ function registro() {
   if (!almacen[fechaReto]) almacen[fechaReto] = registroVacio();
   const r = almacen[fechaReto];
   for (const [k, v] of Object.entries(registroVacio())) if (r[k] === undefined) r[k] = v;
+  if (reto?.formato === 2) {
+    while (r.q.length < reto.preguntas.length) r.q.push({ n: 0, ok: false, fin: false, ultima: '' });
+  }
   return r;
 }
 
@@ -130,7 +135,7 @@ function md(texto) {
 }
 
 /* ========= Interpretar un reto ========= */
-const CAMPOS = ['titulo', 'tema', 'respuesta', 'unidad', 'tolerancia', 'explicacion'];
+const CAMPOS = ['titulo', 'tema', 'tiempo', 'respuesta', 'unidad', 'tolerancia', 'explicacion', 'pista'];
 
 function parsearBloque(lineas) {
   const p = { texto: '', opciones: [], respuesta: null, unidad: '', tolerancia: 2, explicacion: '', campos: {} };
@@ -160,10 +165,13 @@ function parsearReto(texto) {
     if (n === null) { const h = linea.match(/^#\s+(.*)$/); if (h) tituloH1 = h[1].trim(); continue; }
     secc[n].push(linea);
   }
+  // Formato nuevo: el apartado 3 tiene subapartados «### Pregunta N · Básica/Avanzada».
+  if (secc[3]?.some((l) => /^###\s+/.test(l))) return parsearRetoNuevo(secc, tituloH1);
   const faltan = [1, 2, 3, 4, 5, 6, 7, 8].filter((i) => !secc[i]);
   if (faltan.length) throw new Error(`Faltan los apartados ${faltan.join(', ')}. Cada apartado empieza con una línea «## número. nombre».`);
   const cab = parsearBloque(secc[1]);
   const r = {
+    formato: 1,
     titulo: cab.campos.titulo || tituloH1 || 'Reto del día',
     tema: cab.campos.tema || '',
     contexto: secc[2].join('\n'),
@@ -180,6 +188,50 @@ function parsearReto(texto) {
     if (p.tipo === 'opciones' && !p.opciones.some((o) => o.correcta)) throw new Error(`La pregunta ${nombre} no tiene ninguna opción marcada como correcta con «- [x]».`);
   }
   return r;
+}
+
+/* Formato nuevo: 1 título, 2 teoría, 3 preguntas (### Pregunta N · Básica/Avanzada),
+   4 comprobación, 5 concepto clave, 6 fuentes. Primero van todas las básicas. */
+function parsearRetoNuevo(secc, tituloH1) {
+  const faltan = [1, 2, 3, 4, 5, 6].filter((i) => !secc[i]);
+  if (faltan.length) throw new Error(`Faltan los apartados ${faltan.join(', ')}. El formato nuevo tiene 6: título, teoría, preguntas, comprobación, concepto clave y fuentes.`);
+  const cab = parsearBloque(secc[1]);
+  const bloques = [];
+  for (const l of secc[3]) {
+    const m = l.match(/^###\s+(.*)$/);
+    if (m) { bloques.push({ titulo: m[1].trim(), lineas: [] }); continue; }
+    if (bloques.length) bloques[bloques.length - 1].lineas.push(l);
+  }
+  const preguntas = bloques.map((b) => {
+    const iSol = b.lineas.findIndex((l) => /^\s*soluci[oó]n\s*:/i.test(l));
+    const antes = iSol >= 0 ? b.lineas.slice(0, iSol) : b.lineas;
+    const solucion = iSol >= 0
+      ? [b.lineas[iSol].replace(/^\s*soluci[oó]n\s*:\s*/i, ''), ...b.lineas.slice(iSol + 1)].join('\n').trim()
+      : '';
+    const p = parsearBloque(antes);
+    if (p.tipo === 'abierta') throw new Error(`«${b.titulo}» necesita una línea «Respuesta: número» u opciones «- [ ]» / «- [x]».`);
+    if (p.tipo === 'opciones' && !p.opciones.some((o) => o.correcta)) throw new Error(`«${b.titulo}» no tiene ninguna opción marcada como correcta con «- [x]».`);
+    return { ...p, titulo: b.titulo, nivel: /avanzad/.test(sinAcentos(b.titulo)) ? 'avanzada' : 'basica', pista: p.campos.pista || '', solucion };
+  });
+  const basicas = preguntas.filter((p) => p.nivel === 'basica');
+  const avanzadas = preguntas.filter((p) => p.nivel === 'avanzada');
+  if (!basicas.length) throw new Error('Hace falta al menos una pregunta «### Pregunta N · Básica».');
+  const comprobacion = parsearBloque(secc[4]);
+  if (comprobacion.tipo !== 'opciones' || !comprobacion.opciones.some((o) => o.correcta)) {
+    throw new Error('La pregunta de comprobación necesita opciones «- [ ]» y una correcta «- [x]».');
+  }
+  return {
+    formato: 2,
+    titulo: cab.campos.titulo || tituloH1 || 'Reto del día',
+    tema: cab.campos.tema || '',
+    tiempo: cab.campos.tiempo || '',
+    teoria: secc[2].join('\n'),
+    preguntas: [...basicas, ...avanzadas],
+    nBasicas: basicas.length,
+    comprobacion,
+    concepto: secc[5].join('\n'),
+    fuentes: secc[6].join('\n'),
+  };
 }
 
 function esCorrecta(p, valor) {
@@ -332,14 +384,29 @@ function multiplicadorDelReto(r) {
 
 function htmlPuntosHoy(r) {
   const mult = multiplicadorDelReto(r);
-  const items = [
-    ['Intentar la básica', PUNTOS.intento, r.intento],
-    ['Acertar la básica', PUNTOS.acierto, r.acierto],
-    ['Razonamiento', PUNTOS.razonamiento, razonamientoValido(r)],
-    ['Intentar la avanzada', PUNTOS.intentoAvanzada, r.intentosA > 0],
-    ['Acertar la avanzada', PUNTOS.aciertoAvanzada, r.aciertoA],
-    ['Comprobación', PUNTOS.comprobacion, retoCompleto(r)],
-  ];
+  let items;
+  if (reto?.formato === 2) {
+    const nB = reto.nBasicas, nA = reto.preguntas.length - nB;
+    const hechasB = r.q.slice(0, nB).filter((q) => q.fin).length;
+    const hechasA = r.q.slice(nB).filter((q) => q.fin).length;
+    items = [
+      [`Básicas: ${hechasB} de ${nB}`, PUNTOS.intento, r.intento],
+      ['Básicas acertadas', PUNTOS.acierto, r.acierto],
+      ['Razonamiento', PUNTOS.razonamiento, razonamientoValido(r)],
+      ...(nA ? [[`Avanzadas: ${hechasA} de ${nA}`, PUNTOS.intentoAvanzada, r.intentosA > 0],
+        ['Avanzadas acertadas', PUNTOS.aciertoAvanzada, r.aciertoA]] : []),
+      ['Comprobación', PUNTOS.comprobacion, retoCompleto(r)],
+    ];
+  } else {
+    items = [
+      ['Intentar la básica', PUNTOS.intento, r.intento],
+      ['Acertar la básica', PUNTOS.acierto, r.acierto],
+      ['Razonamiento', PUNTOS.razonamiento, razonamientoValido(r)],
+      ['Intentar la avanzada', PUNTOS.intentoAvanzada, r.intentosA > 0],
+      ['Acertar la avanzada', PUNTOS.aciertoAvanzada, r.aciertoA],
+      ['Comprobación', PUNTOS.comprobacion, retoCompleto(r)],
+    ];
+  }
   const max = items.reduce((s, [, p]) => s + p, 0);
   const base = puntosBase(r);
   return `<div class="medidor" aria-hidden="true">${items.map(([, p, ok]) => `<span class="${ok ? 'si' : ''}" style="flex:${p}"></span>`).join('')}</div>
@@ -399,14 +466,14 @@ function htmlPregunta(p, clave, r) {
   return h;
 }
 
-function htmlRazonamiento(r) {
+function htmlRazonamiento(r, bloqueado = r.paso === 'solucion', cuando = 'Se cierra al ver la solución.') {
   const n = (r.razonamiento || '').trim().length;
-  if (r.paso === 'solucion') {
+  if (bloqueado) {
     return `<div class="razonamiento"><h3>Tu razonamiento</h3>${n ? `<p class="razonamiento-guardado">${esc(r.razonamiento)}</p>` : '<p class="nota">No escribiste razonamiento.</p>'}</div>`;
   }
   return `<div class="razonamiento">
       <h3><label for="razonamiento">Tu razonamiento</label></h3>
-      <p class="nota">Explica cómo lo has pensado. Con ${MIN_RAZONAMIENTO} caracteres o más sumas +${PUNTOS.razonamiento}. Se cierra al ver la solución.</p>
+      <p class="nota">Explica cómo lo has pensado. Con ${MIN_RAZONAMIENTO} caracteres o más sumas +${PUNTOS.razonamiento}. ${cuando}</p>
       <textarea id="razonamiento" rows="4" placeholder="Primero he calculado…">${esc(r.razonamiento)}</textarea>
       <p class="nota" id="contador">${contadorTexto(n)}</p>
     </div>`;
@@ -430,6 +497,7 @@ function paso(id, titulo, estado, cuerpo) {
 }
 
 function htmlReto() {
+  if (reto.formato === 2) return htmlRetoNuevo();
   const r = registro();
   const fase = { basica: 0, avanzada: 1, solucion: 2 }[r.paso] ?? 0;
   const resp = r.comprobacion;
@@ -519,6 +587,7 @@ function actualizarPuntos() {
 
 /* ========= Acciones ========= */
 function comprobar(clave) {
+  if (clave === 'q') { comprobarNueva(); return; }
   const r = registro();
   const p = clave === 'b' ? reto.basica : reto.avanzada;
   if (r.paso !== (clave === 'b' ? 'basica' : 'avanzada')) return;
@@ -561,17 +630,232 @@ const acciones = {
   },
   'comprobacion': (b) => {
     const r = registro();
-    if (r.paso !== 'solucion' || r.comprobacion !== null) return;
+    const abierta = reto.formato === 2 ? r.fase === 'comprobacion' : r.paso === 'solucion';
+    if (!abierta || r.comprobacion !== null) return;
     r.comprobacion = Number(b.dataset.i);
     ui.celebrar = !MODO_PRUEBA;
     persistir(); render('paso-comprobacion');
   },
   'reiniciar-prueba': () => {
     delete pruebaMem[fechaReto];
-    ui.pista = false; ui.msg = { b: null, a: null };
+    ui.pista = false; ui.msg = { b: null, a: null, q: null };
     render();
   },
 };
+
+/* ========= Formato nuevo: teoría y varias preguntas ========= */
+
+/* Marca los niveles como hechos. Una pregunta está "respondida" cuando se acierta
+   o cuando te rindes después de intentarla. */
+function actualizarNiveles(r) {
+  const nB = reto.nBasicas;
+  const B = r.q.slice(0, nB);
+  const A = r.q.slice(nB, reto.preguntas.length);
+  if (B.every((q) => q.fin)) r.intento = true;
+  if (B.every((q) => q.ok)) r.acierto = true;
+  if (A.length && A.every((q) => q.fin)) r.intentosA = Math.max(r.intentosA || 0, 1);
+  if (A.length && A.every((q) => q.ok)) r.aciertoA = true;
+}
+
+function etiquetaSiguiente(i) {
+  const nB = reto.nBasicas, total = reto.preguntas.length;
+  if (i === nB - 1) return total > nB ? 'Terminar el nivel básico' : 'Ir a la pregunta de comprobación';
+  if (i === total - 1) return 'Ir a la pregunta de comprobación';
+  return 'Siguiente pregunta';
+}
+
+function htmlPreguntaNueva(p, q, i, r) {
+  let h = `<div class="enunciado">${md(p.texto)}</div>`;
+  if (!q.fin) {
+    let zona = '';
+    if (p.tipo === 'numerica') {
+      zona += `<div class="fila-respuesta">
+          <input id="resp-q" type="text" inputmode="decimal" autocomplete="off" placeholder="Tu respuesta" value="${esc(q.ultima)}" aria-label="Tu respuesta en ${esc(p.unidad)}">
+          <span class="unidad">${esc(p.unidad)}</span>
+        </div>
+        <p class="nota">Decimales con coma. Margen aceptado: ±${fmt(p.tolerancia)} %.</p>`;
+    } else {
+      zona += `<div class="opciones">${p.opciones.map((o, k) => `
+          <label class="opcion"><input type="radio" name="op-q" value="${k}" ${String(q.ultima) === String(k) ? 'checked' : ''}><span>${inline(o.texto)}</span></label>`).join('')}
+        </div>`;
+    }
+    zona += `<button class="boton" data-accion="comprobar-q">Comprobar</button>${htmlMensaje(ui.msg.q)}`;
+    h += `<div class="respuesta">${zona}</div>`;
+    if (p.pista) {
+      h += `<button class="boton-texto" data-accion="pista" aria-expanded="${ui.pista}">${ui.pista ? 'Ocultar la pista' : 'Ver la pista'}</button>`;
+      if (ui.pista) h += `<div class="pista">${md(p.pista)}</div>`;
+    }
+    if (q.n > 0) h += `<button class="boton secundario" data-accion="rendirse">Rendirme y ver la solución</button>`;
+  } else {
+    h += q.ok
+      ? `<p class="resultado ok">Correcta, en ${q.n} ${q.n === 1 ? 'intento' : 'intentos'}.</p>`
+      : `<p class="resultado mal">No acertada. Respuesta correcta: ${htmlRespuestaCorrecta(p)}</p>`;
+    h += `<div class="solucion"><h3>Solución paso a paso</h3>${md(p.solucion || 'Este reto no trae la solución escrita.')}</div>`;
+    h += `<button class="boton" data-accion="siguiente">${etiquetaSiguiente(i)}</button>`;
+  }
+  return h + htmlRazonamiento(r, false, 'Se cierra al pasar a la pregunta de comprobación.');
+}
+
+function htmlPreguntaHecha(p, q) {
+  const resultado = q.ok
+    ? `<p class="resultado ok">Correcta, en ${q.n} ${q.n === 1 ? 'intento' : 'intentos'}.</p>`
+    : `<p class="resultado mal">No acertada. Respuesta correcta: ${htmlRespuestaCorrecta(p)}</p>`;
+  return `${resultado}<details class="repaso"><summary>Ver el enunciado y la solución</summary>
+      <div class="enunciado">${md(p.texto)}</div>
+      <div class="solucion"><h3>Solución paso a paso</h3>${md(p.solucion || 'Este reto no trae la solución escrita.')}</div>
+    </details>`;
+}
+
+function htmlComprobacion(r) {
+  const c = reto.comprobacion;
+  const resp = r.comprobacion;
+  const respondida = resp !== null && resp !== undefined;
+  let h = `<div class="enunciado">${md(c.texto)}</div><div class="opciones">`;
+  c.opciones.forEach((o, i) => {
+    if (!respondida) {
+      h += `<button class="opcion boton-opcion" data-accion="comprobacion" data-i="${i}">${inline(o.texto)}</button>`;
+    } else {
+      const clase = o.correcta ? 'correcta' : i === resp ? 'incorrecta' : 'apagada';
+      const marca = o.correcta ? '<span class="marca">✓</span>' : i === resp ? '<span class="marca">✗</span>' : '';
+      h += `<div class="opcion ${clase}">${marca}<span>${inline(o.texto)}</span></div>`;
+    }
+  });
+  h += '</div>';
+  if (respondida) {
+    h += c.opciones[resp]?.correcta
+      ? `<p class="resultado ok">Correcto. Sumas +${PUNTOS.comprobacion}.</p>`
+      : `<p class="resultado mal">No era esa, pero sumas +${PUNTOS.comprobacion} por responder.</p>`;
+    if (c.explicacion) h += `<p class="explicacion">${inline(c.explicacion)}</p>`;
+  }
+  return h;
+}
+
+function htmlCierre(r) {
+  const est = estadoActual();
+  const dia = diasEntre(INICIO_ANO, fechaReto) + 1;
+  const pts = fmt(puntosBase(r) * multiplicadorDelReto(r));
+  return `<section class="cierre" id="cierre">
+      <h2>Reto completado</h2>
+      ${MODO_PRUEBA
+        ? `<p>Has hecho ${pts} puntos. En modo prueba no cuentan.</p>`
+        : `<p>Hoy sumas <strong>${pts} puntos</strong> y tu racha es de <strong>${est.racha} ${est.racha === 1 ? 'día' : 'días'}</strong>.</p>
+           ${dia >= 1 && dia < DIAS_ANO ? `<p class="nota">Mañana, el día ${dia + 1} de ${DIAS_ANO}.</p>` : ''}`}
+    </section>`;
+}
+
+function htmlRetoNuevo() {
+  const r = registro();
+  const P = reto.preguntas, nB = reto.nBasicas;
+  const respondida = retoCompleto(r);
+  const nota = (t) => `<p class="nota">${t}</p>`;
+
+  let h = `<header class="reto-cabecera">
+      <p class="fecha">${esc(fechaLarga(fechaReto))}</p>
+      <h1>${inline(reto.titulo)}</h1>
+      ${reto.tema ? `<p class="tema">${esc(reto.tema)}</p>` : ''}
+      ${reto.tiempo ? `<p class="tiempo">Tiempo: ${esc(reto.tiempo)}</p>` : ''}
+      <div id="puntos-hoy" class="puntos-hoy">${htmlPuntosHoy(r)}</div>
+    </header><ol class="pasos">`;
+
+  h += r.fase === 'teoria'
+    ? paso('paso-teoria', 'Teoría', 'actual', `${md(reto.teoria)}<button class="boton" data-accion="empezar">Empezar las preguntas</button>`)
+    : paso('paso-teoria', 'Teoría', 'hecho', `<details class="repaso"><summary>Volver a leer la teoría</summary>${md(reto.teoria)}</details>`);
+
+  P.forEach((p, i) => {
+    const q = r.q[i];
+    const id = `paso-p${i}`;
+    if (r.fase === 'preguntas' && r.actual === i) h += paso(id, esc(p.titulo), 'actual', htmlPreguntaNueva(p, q, i, r));
+    else if (q.fin) h += paso(id, esc(p.titulo), 'hecho', htmlPreguntaHecha(p, q));
+    else if (p.nivel === 'avanzada' && r.avanzado === false) h += paso(id, esc(p.titulo), 'pendiente', nota('No la hiciste: terminaste en el nivel básico.'));
+    else h += paso(id, esc(p.titulo), 'pendiente', nota(p.nivel === 'avanzada' && i === nB ? 'Nivel avanzado: se abre al terminar las básicas.' : 'Se abre al terminar la anterior.'));
+    if (i === nB - 1 && r.fase === 'eleccion') {
+      h += paso('paso-eleccion', 'Nivel básico terminado', 'actual', `
+        <p>Puedes seguir con ${P.length - nB === 1 ? 'la pregunta avanzada' : `las ${P.length - nB} preguntas avanzadas`} o pasar ya a la pregunta de comprobación.</p>
+        <button class="boton" data-accion="seguir-avanzado">Seguir con el nivel avanzado</button>
+        <button class="boton secundario" data-accion="terminar-aqui">Terminar aquí</button>
+        ${htmlRazonamiento(r, false, 'Se cierra al pasar a la pregunta de comprobación.')}`);
+    }
+  });
+
+  h += r.fase === 'comprobacion'
+    ? paso('paso-comprobacion', 'Pregunta de comprobación', respondida ? 'hecho' : 'actual', htmlComprobacion(r) + htmlRazonamiento(r, true))
+    : paso('paso-comprobacion', 'Pregunta de comprobación', 'pendiente', nota('Después de las preguntas.'));
+
+  h += respondida
+    ? paso('paso-concepto', 'Concepto clave y fuentes', 'hecho', `${md(reto.concepto)}<h3 class="subtitulo">Fuentes</h3><div class="fuentes">${md(reto.fuentes)}</div>`)
+    : paso('paso-concepto', 'Concepto clave y fuentes', 'pendiente', nota('Al responder la pregunta de comprobación.'));
+  h += '</ol>';
+  if (respondida) h += htmlCierre(r);
+  return h;
+}
+
+function comprobarNueva() {
+  const r = registro();
+  if (r.fase !== 'preguntas') return;
+  const i = r.actual, p = reto.preguntas[i], q = r.q[i];
+  if (!p || q.fin) return;
+  let valor;
+  if (p.tipo === 'numerica') {
+    valor = $('resp-q')?.value ?? '';
+    if (parseNumero(valor) === null) { ui.msg.q = { tipo: 'aviso', texto: 'Escribe un número, por ejemplo 1234,5.' }; render(); return; }
+  } else {
+    const sel = document.querySelector('input[name="op-q"]:checked');
+    if (!sel) { ui.msg.q = { tipo: 'aviso', texto: 'Elige una opción.' }; render(); return; }
+    valor = sel.value;
+  }
+  q.ultima = valor;
+  q.n++;
+  if (esCorrecta(p, valor)) {
+    q.ok = true; q.fin = true; ui.msg.q = null; ui.pista = false;
+  } else {
+    ui.msg.q = { tipo: 'mal', texto: `No es correcto (intento ${q.n}). Revisa el cálculo y vuelve a probar: no hay límite de intentos.` };
+  }
+  actualizarNiveles(r);
+  persistir();
+  render(q.fin ? `paso-p${i}` : undefined);
+}
+
+Object.assign(acciones, {
+  'empezar': () => {
+    const r = registro();
+    r.fase = 'preguntas'; r.actual = 0;
+    persistir(); render('paso-p0');
+  },
+  'comprobar-q': () => comprobarNueva(),
+  'rendirse': () => {
+    const r = registro();
+    const q = r.q[r.actual];
+    if (r.fase !== 'preguntas' || !q || q.fin || q.n === 0) return;
+    if (!confirm('¿Ver la solución? Esta pregunta quedará como no acertada.')) return;
+    q.fin = true; ui.msg.q = null; ui.pista = false;
+    actualizarNiveles(r);
+    persistir(); render(`paso-p${r.actual}`);
+  },
+  'siguiente': () => {
+    const r = registro();
+    const i = r.actual, nB = reto.nBasicas, total = reto.preguntas.length;
+    if (r.fase !== 'preguntas' || !r.q[i]?.fin) return;
+    ui.pista = false; ui.msg.q = null;
+    let destino;
+    if (i === nB - 1 && total > nB) { r.fase = 'eleccion'; destino = 'paso-eleccion'; }
+    else if (i === total - 1 || i === nB - 1) { r.fase = 'comprobacion'; destino = 'paso-comprobacion'; }
+    else { r.actual = i + 1; destino = `paso-p${i + 1}`; }
+    persistir(); render(destino);
+  },
+  'seguir-avanzado': () => {
+    const r = registro();
+    if (r.fase !== 'eleccion') return;
+    r.avanzado = true; r.fase = 'preguntas'; r.actual = reto.nBasicas;
+    persistir(); render(`paso-p${r.actual}`);
+  },
+  'terminar-aqui': () => {
+    const r = registro();
+    if (r.fase !== 'eleccion') return;
+    if (!confirm('¿Terminar aquí? Hoy ya no podrás hacer las preguntas avanzadas.')) return;
+    r.avanzado = false; r.fase = 'comprobacion';
+    persistir(); render('paso-comprobacion');
+  },
+});
 
 /* ========= Carga de retos ========= */
 async function cargarIndice() {
@@ -592,7 +876,7 @@ async function abrirReto(entrada) {
     if (!resp.ok) throw new Error(`No se encontró el archivo retos/${entrada.archivo}.`);
     reto = parsearReto(await resp.text());
     fechaReto = entrada.fecha;
-    ui.pista = false; ui.msg = { b: null, a: null };
+    ui.pista = false; ui.msg = { b: null, a: null, q: null };
     vista = { tipo: 'reto' };
   } catch (e) {
     vista = { tipo: 'error', mensaje: e instanceof TypeError ? 'Parece que no hay conexión y este reto aún no está guardado en el móvil. Ábrelo una vez con internet.' : e.message };

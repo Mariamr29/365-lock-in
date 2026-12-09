@@ -115,7 +115,23 @@ const Nube = (() => {
     if (!a) return b;
     if (!b) return a;
     const elegir = (x, y) => (x === null || x === undefined ? y : x);
+    // Formato nuevo: manda el registro que va más avanzado; cada pregunta suma lo de ambos.
+    const FASE = { teoria: 0, preguntas: 1, eleccion: 2, comprobacion: 3 };
+    const avance = (r) => (FASE[r.fase] || 0) * 1000 + (r.actual || 0) * 10 + (r.q || []).filter((q) => q?.fin).length;
+    const base = avance(a) >= avance(b) ? a : b;
+    const otro = base === a ? b : a;
+    const qa = a.q || [], qb = b.q || [];
+    const q = Array.from({ length: Math.max(qa.length, qb.length) }, (_, i) => {
+      const x = qa[i], y = qb[i];
+      if (!x) return y;
+      if (!y) return x;
+      return { n: Math.max(x.n || 0, y.n || 0), ok: !!(x.ok || y.ok), fin: !!(x.fin || y.fin), ultima: (base === a ? x : y).ultima || '' };
+    });
     return {
+      fase: base.fase || otro.fase || 'teoria',
+      actual: base.actual || 0,
+      avanzado: elegir(base.avanzado, otro.avanzado),
+      q,
       paso: (ORDEN_PASO[a.paso] || 0) >= (ORDEN_PASO[b.paso] || 0) ? a.paso : b.paso,
       intento: !!(a.intento || b.intento),
       acierto: !!(a.acierto || b.acierto),

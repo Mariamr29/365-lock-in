@@ -1,34 +1,49 @@
 ## 1. Título y tema
 Título: Escribe aquí el título
-Tema: Energía
+Tema: Día · Tema · Bloque
+Tiempo: básico 10-15 min · avanzado hasta 20 min
 
-## 2. Contexto
-Explica la situación. Puedes usar **negrita**, *cursiva* y listas con guiones:
+## 2. Teoría
+Explica el tema. Puedes usar **negrita**, *cursiva* y listas:
 
 - Un punto
 - Otro punto
 
-## 3. Pregunta básica
-Escribe la pregunta. Si es numérica, deja estas tres líneas (la tolerancia es opcional; por defecto ±2 %):
+## 3. Preguntas
+
+### Pregunta 1 · Básica
+Enunciado de la pregunta (uno o varios párrafos).
 
 Respuesta: 1234,5
-Unidad: MWh
+Unidad: €
 Tolerancia: 2 %
+Pista: una ayuda sin dar la respuesta.
+Solución:
+1. Primer paso.
+2. Segundo paso.
 
-## 4. Pregunta avanzada
-Igual que la básica. Si es de opción múltiple, en vez de «Respuesta:» pon opciones y marca la buena con x:
+### Pregunta 2 · Básica
+Si la pregunta es de opción múltiple, en vez de Respuesta/Unidad/Tolerancia pon opciones y marca la buena con x:
 
 - [ ] Opción incorrecta
 - [x] Opción correcta
 - [ ] Otra opción incorrecta
 
-## 5. Pista
-Una ayuda sin dar la respuesta.
+Pista: …
+Solución:
+1. …
 
-## 6. Solución explicada
-Paso a paso.
+### Pregunta 3 · Avanzada
+Enunciado.
 
-## 7. Pregunta de comprobación
+Respuesta: 100
+Unidad: Mt CO2
+Tolerancia: 2 %
+Pista: …
+Solución:
+1. …
+
+## 4. Pregunta de comprobación
 Siempre de opción múltiple:
 
 - [ ] Opción incorrecta
@@ -36,7 +51,8 @@ Siempre de opción múltiple:
 
 Explicación: una frase que explique por qué (opcional).
 
-## 8. Concepto y dónde ampliar
-**Concepto clave:** …
+## 5. Concepto clave
+Texto corto con la idea principal.
 
+## 6. Fuentes
 - [Nombre del enlace](https://ejemplo.com)

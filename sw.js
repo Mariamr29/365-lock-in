@@ -1,12 +1,12 @@
 /* Guarda la app en el móvil para que funcione sin conexión.
    Siempre intenta descargar la versión nueva; si no hay red (o tarda), usa la guardada.
    Si cambias el diseño o el código, sube el número de VERSION. */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = '365-lock-in-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'estilos.css', 'config.js', 'nube.js', 'secciones.js', 'app.js', 'manifest.json',
   'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
-  'retos/indice.json',
+  'retos/indice.json', 'quant/indice.json', 'puente/indice.json',
   'fuentes/ibm-plex-serif-400-normal.woff2', 'fuentes/ibm-plex-serif-400-italic.woff2', 'fuentes/ibm-plex-serif-600-normal.woff2',
   'fuentes/ibm-plex-sans-400-normal.woff2', 'fuentes/ibm-plex-sans-600-normal.woff2',
 ];
@@ -15,13 +15,16 @@ self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await cache.addAll(ARCHIVOS);
-    try {
-      const j = await (await fetch('retos/indice.json', { cache: 'no-cache' })).json();
-      await cache.addAll((j.retos || []).map((a) => 'retos/' + encodeURIComponent(a)));
-    } catch (err) { /* se descargarán al abrir la app */ }
+    for (const carpeta of ['retos', 'quant', 'puente']) {
+      try {
+        const j = await (await fetch(carpeta + '/indice.json', { cache: 'no-cache' })).json();
+        await cache.addAll((j.retos || []).map((a) => carpeta + '/' + encodeURIComponent(a)));
+      } catch (err) { /* se descargarán al abrir la app */ }
+    }
     try {
       const b = await (await fetch('recursos/indice.json', { cache: 'no-cache' })).json();
-      await cache.addAll(['recursos/indice.json', ...(b.temas || []).map((t) => 'recursos/' + encodeURIComponent(t.archivo))]);
+      const temas = Object.entries(b.itinerarios || {}).flatMap(([it, x]) => (x.temas || []).map((t) => `recursos/${it}/` + encodeURIComponent(t.archivo)));
+      await cache.addAll(['recursos/indice.json', ...temas]);
     } catch (err) { /* se descargará al abrir Recursos */ }
     await self.skipWaiting();
   })());

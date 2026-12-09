@@ -1,12 +1,78 @@
 {
-  "nota": "Los temas de Recursos, en el orden de las pestañas. Cada tema tiene su archivo .md en esta carpeta (mira PLANTILLA.md).",
-  "temas": [
-    { "id": "energia-y-gas", "titulo": "Energía y gas", "archivo": "energia-y-gas.md" },
-    { "id": "probabilidad-y-estadistica", "titulo": "Probabilidad y estadística", "archivo": "probabilidad-y-estadistica.md" },
-    { "id": "mercado-de-carbono", "titulo": "Mercado de carbono", "archivo": "mercado-de-carbono.md" },
-    { "id": "riesgo-fisico", "titulo": "Riesgo físico", "archivo": "riesgo-fisico.md" },
-    { "id": "finanzas-sostenibles", "titulo": "Finanzas sostenibles", "archivo": "finanzas-sostenibles.md" },
-    { "id": "metodos-cuantitativos", "titulo": "Métodos cuantitativos", "archivo": "metodos-cuantitativos.md" },
-    { "id": "macro-y-energia", "titulo": "Macro y energía", "archivo": "macro-y-energia.md" }
-  ]
+  "nota": "Los temas de Recursos de cada itinerario, en el orden del selector «Tema». Cada tema tiene su archivo .md en recursos/clima/ o recursos/quant/ (mira PLANTILLA.md).",
+  "itinerarios": {
+    "quant": {
+      "temas": [
+        {
+          "id": "valoracion-de-instrumentos-financieros",
+          "titulo": "Valoración de instrumentos financieros",
+          "archivo": "valoracion-de-instrumentos-financieros.md"
+        },
+        {
+          "id": "riesgo-de-mercado",
+          "titulo": "Riesgo de mercado",
+          "archivo": "riesgo-de-mercado.md"
+        },
+        {
+          "id": "riesgo-de-credito",
+          "titulo": "Riesgo de crédito",
+          "archivo": "riesgo-de-credito.md"
+        },
+        {
+          "id": "optimizacion-de-carteras",
+          "titulo": "Optimización de carteras",
+          "archivo": "optimizacion-de-carteras.md"
+        },
+        {
+          "id": "machine-learning",
+          "titulo": "Machine learning",
+          "archivo": "machine-learning.md"
+        },
+        {
+          "id": "econometria-financiera",
+          "titulo": "Econometría financiera",
+          "archivo": "econometria-financiera.md"
+        }
+      ]
+    },
+    "clima": {
+      "temas": [
+        {
+          "id": "energia-y-gas",
+          "titulo": "Energía y gas",
+          "archivo": "energia-y-gas.md"
+        },
+        {
+          "id": "probabilidad-y-estadistica",
+          "titulo": "Probabilidad y estadística",
+          "archivo": "probabilidad-y-estadistica.md"
+        },
+        {
+          "id": "mercado-de-carbono",
+          "titulo": "Mercado de carbono",
+          "archivo": "mercado-de-carbono.md"
+        },
+        {
+          "id": "riesgo-fisico",
+          "titulo": "Riesgo físico",
+          "archivo": "riesgo-fisico.md"
+        },
+        {
+          "id": "finanzas-sostenibles",
+          "titulo": "Finanzas sostenibles",
+          "archivo": "finanzas-sostenibles.md"
+        },
+        {
+          "id": "metodos-cuantitativos",
+          "titulo": "Métodos cuantitativos",
+          "archivo": "metodos-cuantitativos.md"
+        },
+        {
+          "id": "macro-y-energia",
+          "titulo": "Macro y energía",
+          "archivo": "macro-y-energia.md"
+        }
+      ]
+    }
+  }
 }

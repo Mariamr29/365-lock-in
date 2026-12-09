@@ -1,0 +1,153 @@
+# Examen Quant · Sábado 12 de diciembre de 2026
+
+## 1. Título y tema
+Título: Examen de la semana 1
+Tema: Valoración de instrumentos financieros · Examen semanal
+Tiempo: 15-20 min
+
+## 2. Teoría
+Diez preguntas sobre los temas de esta semana. Primero cinco básicas y después cinco avanzadas. Hazlo como un examen: intenta cada pregunta sin mirar la pista ni los apuntes, y apunta cuántas aciertas a la primera. Ten a mano una calculadora; para la normal no hace falta.
+
+Repasa antes, si quieres:
+
+- Tema 1, jueves: el precio como proceso aleatorio (Markov, Wiener, lognormal y Monte Carlo).
+- Tema 2, viernes: forwards, calls y puts, moneyness, paridad put-call y estrategias.
+
+## 3. Preguntas
+
+### Pregunta 1 · Básica
+**Tema 1.** Un índice tiene una volatilidad del 25 % anual. ¿Cuál es la desviación típica de su rendimiento logarítmico a 9 meses? Da la respuesta en %.
+
+Respuesta: 21,65
+Unidad: %
+Tolerancia: 2 %
+Solución:
+1. T = 9/12 = 0,75 años; √0,75 = 0,866.
+2. 25 % × 0,866 = 21,65 %.
+
+### Pregunta 2 · Básica
+**Tema 1.** W es un proceso de Wiener que empieza en 0. ¿Cuál es la varianza de W a los 2 años?
+
+- [x] 2
+- [ ] √2
+- [ ] 4
+
+Solución:
+1. La varianza de un proceso de Wiener es igual al tiempo transcurrido: 2.
+2. La desviación típica sería √2.
+
+### Pregunta 3 · Básica
+**Tema 1.** ¿Cuál de estas características del mercado real SÍ recoge el browniano geométrico con σ constante?
+
+- [ ] Que la volatilidad llega en rachas.
+- [ ] Que las caídas fuertes son más frecuentes de lo que dice la normal.
+- [x] Que el precio nunca puede ser negativo.
+
+Solución:
+1. El modelo trabaja con rendimientos y el precio es lognormal, así que siempre es positivo.
+2. Las rachas de volatilidad y las colas gruesas son justo lo que este modelo no recoge.
+
+### Pregunta 4 · Básica
+**Tema 2.** Compras una put con strike 40 € por una prima de 3 €. Al vencimiento la acción vale 33 €. ¿Cuál es tu beneficio neto?
+
+Respuesta: 4
+Unidad: €
+Tolerancia: 2 %
+Solución:
+1. Pago de la put: max(40 − 33, 0) = 7 €.
+2. Beneficio: 7 − 3 = 4 €.
+
+### Pregunta 5 · Básica
+**Tema 2.** Compras una call y vendes una put con el mismo subyacente, strike y vencimiento. ¿A qué equivale tu posición?
+
+- [ ] A un straddle.
+- [x] A un forward comprado con precio K.
+- [ ] A no tener nada, porque se compensan.
+
+Solución:
+1. Al vencimiento: max(S_T − K, 0) − max(K − S_T, 0) = S_T − K.
+2. Ese es el pago de un forward comprado. Es la paridad put-call.
+
+### Pregunta 6 · Avanzada
+**Tema 1.** Una acción vale 50 €, con μ = 6 % y σ = 30 % anuales. ¿Cuál es la mediana de su precio dentro de 2 años?
+
+Respuesta: 51,52
+Unidad: €
+Tolerancia: 2 %
+Solución:
+1. σ²/2 = 0,09 / 2 = 0,045.
+2. Deriva corregida: 0,06 − 0,045 = 0,015 al año; en 2 años, 0,03.
+3. Mediana: 50 × e^0,03 = 51,52 €.
+4. Con una volatilidad alta, la corrección de Itô se come casi toda la deriva.
+
+### Pregunta 7 · Avanzada
+**Tema 1.** Con la misma acción (50 €, μ = 6 %, σ = 30 %), un Monte Carlo a 1 año sortea Z = 1. ¿Qué precio final da ese escenario?
+
+Respuesta: 68,51
+Unidad: €
+Tolerancia: 2 %
+Solución:
+1. Parte fija: 0,06 − 0,045 = 0,015.
+2. Parte aleatoria: 0,30 × 1 × 1 = 0,30.
+3. S_T = 50 × e^0,315 = 68,51 €.
+
+### Pregunta 8 · Avanzada
+**Tema 2.** Montas un *bull call spread*: compras una call con strike 100 € por 8 € y vendes una call con strike 110 € por 3 €. Al vencimiento la acción vale 120 €. ¿Cuál es tu beneficio neto?
+
+Respuesta: 5
+Unidad: €
+Tolerancia: 2 %
+Solución:
+1. Call comprada: paga 120 − 100 = 20 €.
+2. Call vendida: tienes que pagar 120 − 110 = 10 €.
+3. Pago neto: 20 − 10 = 10 €. Es el máximo posible: por encima de 110 ya no ganas más.
+4. Coste neto: 8 − 3 = 5 €.
+5. Beneficio: 10 − 5 = 5 €.
+
+### Pregunta 9 · Avanzada
+**Tema 2.** Una acción sin dividendos vale 50 €. El tipo libre de riesgo es del 2 % anual (continuo). Una call con strike 50 € y vencimiento a 6 meses cuesta 4 €. Según la paridad put-call, ¿cuánto vale la put con el mismo strike y plazo?
+
+Respuesta: 3,50
+Unidad: €
+Tolerancia: 2 %
+Solución:
+1. P = C − S_0 + K·e^(−rT).
+2. K·e^(−rT) = 50 × e^(−0,01) = 49,50 €.
+3. P = 4 − 50 + 49,50 = 3,50 €.
+
+### Pregunta 10 · Avanzada
+**Tema 2.** Vendes una put con strike 40 € y cobras una prima de 3 €. ¿Cuál es la mayor pérdida posible al vencimiento?
+
+Respuesta: 37
+Unidad: €
+Tolerancia: 2 %
+Solución:
+1. El peor caso es que la acción valga 0 €: tienes que comprar a 40 € algo que no vale nada.
+2. Pérdida: 40 − 3 = 37 €.
+3. Vender opciones da ingresos pequeños y seguros a cambio de pérdidas grandes en los escenarios extremos.
+
+## 4. Flashcards
+### ¿Por qué la incertidumbre de un precio crece con √T y no con T?
+Porque los cambios del proceso de Wiener son independientes: las varianzas se suman, así que la varianza crece con T y la desviación típica con √T.
+
+### ¿Qué es la corrección de Itô en el browniano geométrico?
+El término −σ²/2 en la deriva del logaritmo del precio. Hace que la mediana del precio final quede por debajo de la media.
+
+### Pago de un forward comprado al vencimiento.
+S_T − K. Es lineal: gana lo mismo que pierde por cada euro de movimiento.
+
+### Call comprada + put vendida, mismo strike y plazo: ¿qué tienes?
+Un forward comprado con precio K. Es la paridad put-call.
+
+### ¿Qué riesgo asume quien vende una put?
+Pérdidas grandes si el precio se hunde: como máximo, el strike menos la prima cobrada.
+
+### ¿Qué ganas y qué pierdes con un bull call spread frente a una call sola?
+Pagas menos prima porque vendes la call de strike alto, pero tu ganancia queda limitada a la diferencia entre strikes.
+
+## 5. Concepto clave
+Esta semana: el precio se modela como un browniano geométrico (lognormal, incertidumbre que crece con √T) y los derivados se dividen en lineales (forwards y futuros) y no lineales (opciones). La paridad put-call conecta los dos mundos.
+
+## 6. Fuentes
+- [CNMV: Qué debe saber de opciones y futuros (guía en español)](https://cnmv.es/DOCPORTAL/Publicaciones/Guias/GUIA_OPCYFUT.PDF)
+- [MIT OpenCourseWare 18.S096: Lecture 5, Stochastic Processes I](https://ocw.mit.edu/courses/mathematics/18-s096-topics-in-mathematics-with-applications-in-finance-fall-2013/video-lectures/lecture-5-stochastic-processes-i)

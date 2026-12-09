@@ -1,6 +1,7 @@
 'use strict';
 /* 365 lock-in: lógica de la app.
-   Lee los retos de la carpeta retos/, guía el recorrido del día,
+   Lee los retos de los dos itinerarios (Clima en retos/, Quant en quant/) y los retos puente (puente/),
+   guía el recorrido del día,
    calcula puntos y racha, y guarda el progreso en el dispositivo. */
 
 /* ========= Reglas ========= */
@@ -9,6 +10,21 @@ const MIN_RAZONAMIENTO = 20;                  // caracteres mínimos para ganar 
 const INICIO_ANO = '2026-12-09';            // primer día de tu año de retos (la franja empieza aquí)
 const DIAS_ANO = 365;
 const PUNTOS = { intento: 10, acierto: 10, razonamiento: 5, intentoAvanzada: 10, aciertoAvanzada: 10, comprobacion: 5 };
+
+/* Los itinerarios. Cada uno tiene su carpeta con un indice.json y un archivo por día. */
+const ITINERARIOS = {
+  quant: { nombre: 'Quant', carpeta: 'quant' },
+  clima: { nombre: 'Clima', carpeta: 'retos' },
+  puente: { nombre: 'Reto puente', carpeta: 'puente' },
+};
+const ORDEN_IT = ['quant', 'clima', 'puente'];
+/* El progreso de Clima se guarda con la fecha sola (como siempre); el de los demás, con «quant:fecha» o «puente:fecha». */
+function claveDia(it, fecha) { return it === 'clima' ? fecha : `${it}:${fecha}`; }
+function partirClave(k) {
+  const i = k.indexOf(':');
+  return i < 0 ? { it: 'clima', fecha: k } : { it: k.slice(0, i), fecha: k.slice(i + 1) };
+}
+function claveArchivo(e) { return ITINERARIOS[e.it].carpeta + '/' + e.archivo; }
 
 function multiplicador(racha) {
   if (racha >= 30) return 2;
@@ -23,15 +39,18 @@ let datos = cargarDatos();          // { historial: { 'AAAA-MM-DD': registro } }
 const pruebaMem = {};               // en modo prueba o repaso nada se guarda
 let contexto = 'hoy';               // 'hoy' (el reto del día) o 'repaso' (un reto pasado abierto desde el Archivo)
 let ruta = { seccion: 'hoy', arg: null };
-const retosCache = {};              // archivo -> reto ya leído (null si no se pudo leer)
+const retosCache = {};              // carpeta/archivo -> reto ya leído (null si no se pudo leer)
 function sinPuntos() { return MODO_PRUEBA || contexto === 'repaso'; }
 function nombreSinPuntos() { return contexto === 'repaso' ? 'repaso' : 'modo prueba'; }
-let indice = [];                    // [{ archivo, fecha }]
+let indice = [];                    // [{ it, archivo, fecha }] de todos los itinerarios
 let reto = null;                    // reto abierto, ya interpretado
 let fechaReto = null;
+let itReto = 'clima';               // itinerario del reto abierto
+let abierto = null;                 // en Hoy: la tarjeta desplegada (itinerario) o null
+let enTarjeta = false;              // true mientras se pinta un reto dentro de su tarjeta de Hoy
 let fechaCargada = null;
 let vista = { tipo: 'cargando' };
-const ui = { pista: false, msg: { b: null, a: null, q: null }, celebrar: false };
+const ui = { pista: false, msg: { b: null, a: null, q: null }, celebrar: false, fcVuelta: false };
 
 /* Otras partes de la app (p. ej. la nube) pueden escuchar cuándo se guarda. */
 const alGuardar = [];
@@ -61,19 +80,25 @@ function registroVacio() {
     ultima: { b: '', a: '' },
     // Formato nuevo: fase del recorrido, pregunta actual y estado de cada pregunta.
     fase: 'teoria', actual: 0, avanzado: null, q: [],
+    fc: [],   // flashcards: 'si' (la sabía), 'no' o null
   };
 }
 
 function registro() {
   const almacen = sinPuntos() ? pruebaMem : datos.historial;
-  if (!almacen[fechaReto]) almacen[fechaReto] = registroVacio();
-  const r = almacen[fechaReto];
-  for (const [k, v] of Object.entries(registroVacio())) if (r[k] === undefined) r[k] = v;
+  const k = claveDia(itReto, fechaReto);
+  if (!almacen[k]) almacen[k] = registroVacio();
+  const r = almacen[k];
+  for (const [c, v] of Object.entries(registroVacio())) if (r[c] === undefined) r[c] = v;
   if (reto?.formato === 2) {
     while (r.q.length < reto.preguntas.length) r.q.push({ n: 0, ok: false, fin: false, ultima: '' });
+    if (reto.flashcards) while (r.fc.length < reto.flashcards.length) r.fc.push(null);
   }
   return r;
 }
+
+/* Solo lectura: el progreso guardado de un itinerario en una fecha. */
+function registroDe(it, fecha) { return datos.historial[claveDia(it, fecha)]; }
 
 /* ========= Utilidades ========= */
 function esc(s) {
@@ -162,16 +187,16 @@ function parsearBloque(lineas) {
 }
 
 function parsearReto(texto) {
-  const secc = {};
+  const secc = {}, nombres = {};
   let n = null, tituloH1 = '';
   for (const linea of texto.replace(/\r\n?/g, '\n').split('\n')) {
     const m = linea.match(/^##\s+(\d)\s*[.):-]?\s*(.*)$/);
-    if (m) { n = Number(m[1]); secc[n] = []; continue; }
+    if (m) { n = Number(m[1]); secc[n] = []; nombres[n] = m[2].trim(); continue; }
     if (n === null) { const h = linea.match(/^#\s+(.*)$/); if (h) tituloH1 = h[1].trim(); continue; }
     secc[n].push(linea);
   }
   // Formato nuevo: el apartado 3 tiene subapartados «### Pregunta N · Básica/Avanzada».
-  if (secc[3]?.some((l) => /^###\s+/.test(l))) return parsearRetoNuevo(secc, tituloH1);
+  if (secc[3]?.some((l) => /^###\s+/.test(l))) return parsearRetoNuevo(secc, tituloH1, nombres);
   const faltan = [1, 2, 3, 4, 5, 6, 7, 8].filter((i) => !secc[i]);
   if (faltan.length) throw new Error(`Faltan los apartados ${faltan.join(', ')}. Cada apartado empieza con una línea «## número. nombre».`);
   const cab = parsearBloque(secc[1]);
@@ -196,8 +221,18 @@ function parsearReto(texto) {
 }
 
 /* Formato nuevo: 1 título, 2 teoría, 3 preguntas (### Pregunta N · Básica/Avanzada),
-   4 comprobación, 5 concepto clave, 6 fuentes. Primero van todas las básicas. */
-function parsearRetoNuevo(secc, tituloH1) {
+   4 comprobación (o flashcards, en Quant), 5 concepto clave, 6 fuentes. Primero van todas las básicas. */
+function parsearFlashcards(lineas) {
+  const tarjetas = [];
+  for (const l of lineas) {
+    const m = l.match(/^###\s+(.*)$/);
+    if (m) { tarjetas.push({ frente: m[1].trim(), dorso: [] }); continue; }
+    if (tarjetas.length) tarjetas[tarjetas.length - 1].dorso.push(l);
+  }
+  return tarjetas.map((t) => ({ frente: t.frente, dorso: t.dorso.join('\n').trim() })).filter((t) => t.frente && t.dorso);
+}
+
+function parsearRetoNuevo(secc, tituloH1, nombres = {}) {
   const faltan = [1, 2, 3, 4, 5, 6].filter((i) => !secc[i]);
   if (faltan.length) throw new Error(`Faltan los apartados ${faltan.join(', ')}. El formato nuevo tiene 6: título, teoría, preguntas, comprobación, concepto clave y fuentes.`);
   const cab = parsearBloque(secc[1]);
@@ -221,9 +256,15 @@ function parsearRetoNuevo(secc, tituloH1) {
   const basicas = preguntas.filter((p) => p.nivel === 'basica');
   const avanzadas = preguntas.filter((p) => p.nivel === 'avanzada');
   if (!basicas.length) throw new Error('Hace falta al menos una pregunta «### Pregunta N · Básica».');
-  const comprobacion = parsearBloque(secc[4]);
-  if (comprobacion.tipo !== 'opciones' || !comprobacion.opciones.some((o) => o.correcta)) {
-    throw new Error('La pregunta de comprobación necesita opciones «- [ ]» y una correcta «- [x]».');
+  let comprobacion = null, flashcards = null;
+  if (/flashcard|tarjeta/.test(sinAcentos(nombres[4] || ''))) {
+    flashcards = parsearFlashcards(secc[4]);
+    if (!flashcards.length) throw new Error('El apartado de flashcards necesita al menos una tarjeta: una línea «### pregunta» y debajo la respuesta.');
+  } else {
+    comprobacion = parsearBloque(secc[4]);
+    if (comprobacion.tipo !== 'opciones' || !comprobacion.opciones.some((o) => o.correcta)) {
+      throw new Error('La pregunta de comprobación necesita opciones «- [ ]» y una correcta «- [x]».');
+    }
   }
   return {
     formato: 2,
@@ -234,6 +275,7 @@ function parsearRetoNuevo(secc, tituloH1) {
     preguntas: [...basicas, ...avanzadas],
     nBasicas: basicas.length,
     comprobacion,
+    flashcards,
     concepto: secc[5].join('\n'),
     fuentes: secc[6].join('\n'),
   };
@@ -260,13 +302,24 @@ function puntosBase(r) {
 }
 
 /* Recorre los días desde el primer reto hecho hasta hoy.
-   Un día "hecho" es aquel en que intentaste la pregunta básica.
+   Un día "hecho" es aquel en que terminaste el nivel básico de al menos un reto (Quant, Clima o puente).
+   Los puntos del día son la suma de sus retos, por el multiplicador de la racha.
    Los días sin reto publicado no cuentan como fallo.
    Un hueco de 1 o 2 días se cubre con el comodín del mes (si queda);
    si no, la racha vuelve a 0. Los puntos ya ganados nunca se pierden. */
 function calcularEstado(historial, fechasRetos, hoy) {
-  const res = { total: 0, racha: 0, hechoHoy: false, diasHechos: 0, mejorRacha: 0, comodines: new Set(), cubiertos: new Set(), fallados: new Set(), puntosDia: {}, multDia: {} };
-  const hechos = Object.keys(historial).filter((f) => historial[f]?.intento && f <= hoy).sort();
+  const res = {
+    total: 0, racha: 0, hechoHoy: false, diasHechos: 0, mejorRacha: 0, comodines: new Set(), cubiertos: new Set(), fallados: new Set(),
+    puntosDia: {}, multDia: {}, puntosIt: { quant: 0, clima: 0, puente: 0 }, puntosReg: {},
+  };
+  const porDia = {};
+  for (const [k, r] of Object.entries(historial || {})) {
+    const { it, fecha } = partirClave(k);
+    if (!r || !ITINERARIOS[it] || fecha > hoy) continue;
+    (porDia[fecha] = porDia[fecha] || []).push({ k, it, r });
+  }
+  const hecho = (f) => (porDia[f] || []).some((x) => x.r.intento);
+  const hechos = Object.keys(porDia).filter(hecho).sort();
   if (!hechos.length) return res;
   const dias = [...new Set([...fechasRetos, ...hechos])].filter((f) => f >= hechos[0] && f <= hoy).sort();
   let racha = 0, hueco = [];
@@ -278,15 +331,20 @@ function calcularEstado(historial, fechasRetos, hoy) {
     hueco = [];
   };
   for (const d of dias) {
-    const r = historial[d];
-    if (r && r.intento) {
+    if (hecho(d)) {
       cerrarHueco();
       racha++;
       res.diasHechos++;
       res.mejorRacha = Math.max(res.mejorRacha, racha);
       const m = multiplicador(racha);
       res.multDia[d] = m;
-      res.puntosDia[d] = puntosBase(r) * m;
+      res.puntosDia[d] = 0;
+      for (const x of porDia[d]) {
+        const p = puntosBase(x.r) * m;
+        res.puntosReg[x.k] = p;
+        res.puntosIt[x.it] += p;
+        res.puntosDia[d] += p;
+      }
       res.total += res.puntosDia[d];
     } else if (d !== hoy) {
       hueco.push(d);
@@ -294,12 +352,12 @@ function calcularEstado(historial, fechasRetos, hoy) {
   }
   cerrarHueco();
   res.racha = racha;
-  res.hechoHoy = !!historial[hoy]?.intento;
+  res.hechoHoy = hecho(hoy);
   return res;
 }
 
 function estadoActual() {
-  return calcularEstado(datos.historial, indice.map((e) => e.fecha), hoyISO());
+  return calcularEstado(datos.historial, [...new Set(indice.map((e) => e.fecha))], hoyISO());
 }
 
 /* ========= Pintar la pantalla ========= */
@@ -320,22 +378,29 @@ function fechaCorta(iso) {
 function retoCompleto(r) { return !!r && r.comprobacion !== null && r.comprobacion !== undefined; }
 
 /* La franja del año: una raya por día desde INICIO_ANO.
-   Alta y verde: reto completo. Media: solo intentado. Ámbar: cubierto por el comodín.
-   Baja y roja: fallado. Hoy lleva una marca debajo. */
+   Mitad de arriba, azul: Quant. Mitad de abajo, verde: Clima. El reto puente rellena la mitad que falte.
+   Más clara: solo nivel básico. Ámbar: cubierto por el comodín. Baja y roja: fallado. Hoy lleva una marca debajo. */
 function htmlFranja(est, grande = false) {
   const hoy = hoyISO();
   const idxHoy = diasEntre(INICIO_ANO, hoy);
   let barras = '';
   for (let i = 0; i < DIAS_ANO && i <= idxHoy; i++) {
     const f = sumarDias(INICIO_ANO, i);
-    const r = datos.historial[f];
+    const recien = f === hoy && ui.celebrar ? ' recien' : '';
+    const estadoDe = (r) => (r?.intento ? (retoCompleto(r) ? 'hecho' : 'hecho parcial') : null);
+    const p = estadoDe(registroDe('puente', f));
+    const arriba = estadoDe(registroDe('quant', f)) || p;
+    const abajo = estadoDe(registroDe('clima', f)) || p;
+    if (arriba || abajo) {
+      if (arriba) barras += `<rect class="hq ${arriba}${recien}" x="${i}" y="0" width="1.02" height="11.6"/>`;
+      if (abajo) barras += `<rect class="hc ${abajo}${recien}" x="${i}" y="12.4" width="1.02" height="11.6"/>`;
+      continue;
+    }
     let clase = null, y = 0, h = 24;
-    if (r?.intento) { clase = retoCompleto(r) ? 'completo' : 'parcial'; if (clase === 'parcial') { y = 10; h = 14; } }
-    else if (est.cubiertos.has(f)) clase = 'comodin';
+    if (est.cubiertos.has(f)) clase = 'comodin';
     else if (est.fallados.has(f)) { clase = 'fallo'; y = 18; h = 6; }
     if (!clase) continue;
-    const recien = f === hoy && ui.celebrar ? ' recien' : '';
-    barras += `<rect class="${clase}${recien}" x="${i}" y="${y}" width="1.02" height="${h}"/>`;
+    barras += `<rect class="${clase}" x="${i}" y="${y}" width="1.02" height="${h}"/>`;
   }
   const fin = sumarDias(INICIO_ANO, DIAS_ANO - 1);
   const dentro = idxHoy >= 0 && idxHoy < DIAS_ANO;
@@ -399,7 +464,7 @@ function animarNumero(el, desde, hasta) {
 function multiplicadorDelReto(r) {
   if (sinPuntos()) return 1;
   const est = estadoActual();
-  return r.intento ? est.multDia[fechaReto] || 1 : multiplicador(est.racha + 1);
+  return est.multDia[fechaReto] || multiplicador(est.racha + 1);
 }
 
 function htmlPuntosHoy(r) {
@@ -415,7 +480,7 @@ function htmlPuntosHoy(r) {
       ['Razonamiento', PUNTOS.razonamiento, razonamientoValido(r)],
       ...(nA ? [[`Avanzadas: ${hechasA} de ${nA}`, PUNTOS.intentoAvanzada, r.intentosA > 0],
         ['Avanzadas acertadas', PUNTOS.aciertoAvanzada, r.aciertoA]] : []),
-      ['Comprobación', PUNTOS.comprobacion, retoCompleto(r)],
+      [reto.flashcards ? 'Flashcards' : 'Comprobación', PUNTOS.comprobacion, retoCompleto(r)],
     ];
   } else {
     items = [
@@ -525,9 +590,7 @@ function htmlReto() {
   const pendiente = (texto) => `<p class="nota">${texto}</p>`;
 
   let h = `<header class="reto-cabecera">
-      <p class="fecha">${esc(fechaLarga(fechaReto))}</p>
-      <h1>${inline(reto.titulo)}</h1>
-      ${reto.tema ? `<p class="tema">${esc(reto.tema)}</p>` : ''}
+      ${htmlTituloReto()}
       <div id="puntos-hoy" class="puntos-hoy">${htmlPuntosHoy(r)}</div>
     </header><ol class="pasos">`;
 
@@ -568,7 +631,7 @@ function htmlReto() {
   }
 
   h += respondida
-    ? paso('paso-concepto', 'Concepto y dónde ampliar', 'hecho', md(reto.concepto))
+    ? paso('paso-concepto', 'Concepto y dónde ampliar', 'hecho', md(reto.concepto) + htmlAmpliar(reto, itReto))
     : paso('paso-concepto', 'Concepto y dónde ampliar', 'pendiente', pendiente('Al responder la comprobación.'));
   h += '</ol>';
 
@@ -587,9 +650,22 @@ function htmlReto() {
   return h;
 }
 
+/* El color de acento sigue al bloque que tienes delante: azul acero en Quant, verde pino en Clima. */
+function acentoActual() {
+  const s = ruta.seccion;
+  if (s === 'hoy') return vista.tipo === 'hoy' ? abierto || 'clima' : itReto;
+  if (s === 'repaso') return itReto;
+  if (s === 'recursos') return itRecursos();
+  if (s === 'progreso' || s === 'archivo') return prefIt;
+  return 'clima';
+}
+
 function render(irA) {
   const login = vista.tipo === 'login';
   document.body.classList.toggle('sin-barra', login);
+  const acento = login ? 'clima' : acentoActual();
+  document.body.classList.toggle('acento-quant', acento === 'quant');
+  document.body.classList.toggle('acento-puente', acento === 'puente');
   renderMarcadores();
   if (typeof pintarBarra === 'function') pintarBarra();
   if (MODO_PRUEBA) $('aviso-prueba').hidden = login || ruta.seccion !== 'hoy';
@@ -601,11 +677,11 @@ function render(irA) {
     if (vista.tipo === 'cargando') c.innerHTML = '<p class="cargando">Cargando…</p>';
     else if (vista.tipo === 'error') c.innerHTML = aviso + tarjeta('error', 'No se ha podido abrir el reto', `<p>${esc(vista.mensaje)}</p>`, 'error');
     else if (vista.tipo === 'sin-reto') c.innerHTML = tarjeta('sin-reto', 'Hoy no hay reto', vista.html);
+    else if (vista.tipo === 'hoy') c.innerHTML = htmlHoy();
     else c.innerHTML = aviso + htmlReto();
   }
   if (ruta.seccion === 'perfil') pintarCuenta();
   ui.celebrar = false;
-  if (ruta.seccion === 'recursos') $('pestana-activa')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (irA) $(irA)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -667,8 +743,8 @@ const acciones = {
     persistir(); render('paso-comprobacion');
   },
   'reiniciar-prueba': () => {
-    delete pruebaMem[fechaReto];
-    ui.pista = false; ui.msg = { b: null, a: null, q: null };
+    delete pruebaMem[claveDia(itReto, fechaReto)];
+    ui.pista = false; ui.msg = { b: null, a: null, q: null }; ui.fcVuelta = false;
     render();
   },
 };
@@ -687,10 +763,14 @@ function actualizarNiveles(r) {
   if (A.length && A.every((q) => q.ok)) r.aciertoA = true;
 }
 
+function nombreFinal() { return reto.flashcards ? 'Flashcards' : 'Pregunta de comprobación'; }
+function irAlFinal() { return reto.flashcards ? 'Ir a las flashcards' : 'Ir a la pregunta de comprobación'; }
+function cuandoSeCierra() { return reto.flashcards ? 'Se cierra al pasar a las flashcards.' : 'Se cierra al pasar a la pregunta de comprobación.'; }
+
 function etiquetaSiguiente(i) {
   const nB = reto.nBasicas, total = reto.preguntas.length;
-  if (i === nB - 1) return total > nB ? 'Terminar el nivel básico' : 'Ir a la pregunta de comprobación';
-  if (i === total - 1) return 'Ir a la pregunta de comprobación';
+  if (i === nB - 1) return total > nB ? 'Terminar el nivel básico' : irAlFinal();
+  if (i === total - 1) return irAlFinal();
   return 'Siguiente pregunta';
 }
 
@@ -723,7 +803,7 @@ function htmlPreguntaNueva(p, q, i, r) {
     h += `<div class="solucion"><h3>Solución paso a paso</h3>${md(p.solucion || 'Este reto no trae la solución escrita.')}</div>`;
     h += `<button class="boton" data-accion="siguiente">${etiquetaSiguiente(i)}</button>`;
   }
-  return h + htmlRazonamiento(r, false, 'Se cierra al pasar a la pregunta de comprobación.');
+  return h + htmlRazonamiento(r, false, cuandoSeCierra());
 }
 
 function htmlPreguntaHecha(p, q) {
@@ -760,6 +840,56 @@ function htmlComprobacion(r) {
   return h;
 }
 
+/* Flashcards: una tarjeta cada vez. Piensas la respuesta, le das la vuelta y dices si la sabías. */
+function htmlFlashcards(r) {
+  const F = reto.flashcards;
+  const i = r.fc.findIndex((x) => !x);
+  if (i < 0) {
+    const si = r.fc.filter((x) => x === 'si').length;
+    return `<p class="resultado ok">Sabías ${si} de ${F.length}. Sumas +${PUNTOS.comprobacion}.</p>
+      ${si < F.length ? '<p class="nota">Las que no sabías quedan en el Archivo como «Para repasar».</p>' : ''}
+      <details class="repaso"><summary>Ver todas las tarjetas</summary>
+        <ul class="lista-fc">${F.map((c, k) => `<li class="${r.fc[k] === 'si' ? 'sabia' : 'no-sabia'}">
+            <p class="fc-frente">${inline(c.frente)}</p><div class="fc-dorso">${md(c.dorso)}</div>
+            <p class="fc-marca">${r.fc[k] === 'si' ? 'La sabías' : 'No la sabías'}</p></li>`).join('')}</ul>
+      </details>`;
+  }
+  const c = F[i];
+  return `<p class="fc-contador">Tarjeta ${i + 1} de ${F.length}</p>
+    <div class="flashcard ${ui.fcVuelta ? 'vuelta' : ''}">
+      <p class="fc-frente">${inline(c.frente)}</p>
+      ${ui.fcVuelta ? `<div class="fc-dorso">${md(c.dorso)}</div>` : ''}
+    </div>
+    ${ui.fcVuelta
+      ? `<div class="fc-botones">
+          <button class="boton" data-accion="fc-si">La sabía</button>
+          <button class="boton secundario" data-accion="fc-no">No la sabía</button>
+        </div>`
+      : '<button class="boton" data-accion="voltear">Ver la respuesta</button><p class="nota">Piensa la respuesta antes de darle la vuelta.</p>'}`;
+}
+
+function marcarFlashcard(valor) {
+  const r = registro();
+  if (!reto.flashcards || r.fase !== 'comprobacion' || !ui.fcVuelta) return;
+  const i = r.fc.findIndex((x) => !x);
+  if (i < 0) return;
+  r.fc[i] = valor;
+  ui.fcVuelta = false;
+  if (r.fc.every(Boolean)) {
+    r.comprobacion = r.fc.filter((x) => x === 'no').length;   // queda respondido: suma los +5
+    ui.celebrar = !sinPuntos();
+  }
+  persistir();
+  render('paso-comprobacion');
+}
+
+function htmlTituloReto() {
+  if (enTarjeta) return '';
+  return `<p class="fecha">${esc(fechaLarga(fechaReto))}</p>
+      <h1>${inline(reto.titulo)}</h1>
+      ${reto.tema ? `<p class="tema">${esc(reto.tema)}</p>` : ''}`;
+}
+
 function htmlCierre(r) {
   const est = estadoActual();
   const dia = diasEntre(INICIO_ANO, fechaReto) + 1;
@@ -780,9 +910,7 @@ function htmlRetoNuevo() {
   const nota = (t) => `<p class="nota">${t}</p>`;
 
   let h = `<header class="reto-cabecera">
-      <p class="fecha">${esc(fechaLarga(fechaReto))}</p>
-      <h1>${inline(reto.titulo)}</h1>
-      ${reto.tema ? `<p class="tema">${esc(reto.tema)}</p>` : ''}
+      ${htmlTituloReto()}
       ${reto.tiempo ? `<p class="tiempo">Tiempo: ${esc(reto.tiempo)}</p>` : ''}
       <div id="puntos-hoy" class="puntos-hoy">${htmlPuntosHoy(r)}</div>
     </header><ol class="pasos">`;
@@ -800,20 +928,20 @@ function htmlRetoNuevo() {
     else h += paso(id, esc(p.titulo), 'pendiente', nota(p.nivel === 'avanzada' && i === nB ? 'Nivel avanzado: se abre al terminar las básicas.' : 'Se abre al terminar la anterior.'));
     if (i === nB - 1 && r.fase === 'eleccion') {
       h += paso('paso-eleccion', 'Nivel básico terminado', 'actual', `
-        <p>Puedes seguir con ${P.length - nB === 1 ? 'la pregunta avanzada' : `las ${P.length - nB} preguntas avanzadas`} o pasar ya a la pregunta de comprobación.</p>
+        <p>Puedes seguir con ${P.length - nB === 1 ? 'la pregunta avanzada' : `las ${P.length - nB} preguntas avanzadas`} o pasar ya ${reto.flashcards ? 'a las flashcards' : 'a la pregunta de comprobación'}.</p>
         <button class="boton" data-accion="seguir-avanzado">Seguir con el nivel avanzado</button>
         <button class="boton secundario" data-accion="terminar-aqui">Terminar aquí</button>
-        ${htmlRazonamiento(r, false, 'Se cierra al pasar a la pregunta de comprobación.')}`);
+        ${htmlRazonamiento(r, false, cuandoSeCierra())}`);
     }
   });
 
   h += r.fase === 'comprobacion'
-    ? paso('paso-comprobacion', 'Pregunta de comprobación', respondida ? 'hecho' : 'actual', htmlComprobacion(r) + htmlRazonamiento(r, true))
-    : paso('paso-comprobacion', 'Pregunta de comprobación', 'pendiente', nota('Después de las preguntas.'));
+    ? paso('paso-comprobacion', nombreFinal(), respondida ? 'hecho' : 'actual', (reto.flashcards ? htmlFlashcards(r) : htmlComprobacion(r)) + htmlRazonamiento(r, true))
+    : paso('paso-comprobacion', nombreFinal(), 'pendiente', nota('Después de las preguntas.'));
 
   h += respondida
-    ? paso('paso-concepto', 'Concepto clave y fuentes', 'hecho', `${md(reto.concepto)}<h3 class="subtitulo">Fuentes</h3><div class="fuentes">${md(reto.fuentes)}</div>`)
-    : paso('paso-concepto', 'Concepto clave y fuentes', 'pendiente', nota('Al responder la pregunta de comprobación.'));
+    ? paso('paso-concepto', 'Concepto clave y fuentes', 'hecho', `${md(reto.concepto)}<h3 class="subtitulo">Fuentes</h3><div class="fuentes">${md(reto.fuentes)}</div>${htmlAmpliar(reto, itReto)}`)
+    : paso('paso-concepto', 'Concepto clave y fuentes', 'pendiente', nota(reto.flashcards ? 'Al terminar las flashcards.' : 'Al responder la pregunta de comprobación.'));
   h += '</ol>';
   if (respondida) h += htmlCierre(r);
   return h;
@@ -852,6 +980,9 @@ Object.assign(acciones, {
     persistir(); render('paso-p0');
   },
   'comprobar-q': () => comprobarNueva(),
+  'voltear': () => { ui.fcVuelta = true; render(); },
+  'fc-si': () => marcarFlashcard('si'),
+  'fc-no': () => marcarFlashcard('no'),
   'rendirse': () => {
     const r = registro();
     const q = r.q[r.actual];
@@ -881,7 +1012,7 @@ Object.assign(acciones, {
   'terminar-aqui': () => {
     const r = registro();
     if (r.fase !== 'eleccion') return;
-    if (!confirm('¿Terminar aquí? Hoy ya no podrás hacer las preguntas avanzadas.')) return;
+    if (!confirm('¿Terminar aquí? Ya no podrás hacer las preguntas avanzadas de este reto.')) return;
     r.avanzado = false; r.fase = 'comprobacion';
     persistir(); render('paso-comprobacion');
   },
@@ -889,25 +1020,39 @@ Object.assign(acciones, {
 
 /* ========= Carga de retos ========= */
 async function cargarIndice() {
-  const resp = await fetch('retos/indice.json');
-  if (!resp.ok) throw new Error('No se encontró retos/indice.json.');
-  const j = await resp.json();
-  const lista = Array.isArray(j) ? j : j.retos || [];
-  return lista
-    .filter((a) => typeof a === 'string' && /^\d{4}-\d{2}-\d{2}.*\.md$/.test(a))
-    .map((a) => ({ archivo: a, fecha: a.slice(0, 10) }))
-    .sort((x, y) => x.fecha.localeCompare(y.fecha));
+  const listas = await Promise.all(ORDEN_IT.map(async (it) => {
+    try {
+      const resp = await fetch(ITINERARIOS[it].carpeta + '/indice.json');
+      if (!resp.ok) throw new Error(`No se encontró ${ITINERARIOS[it].carpeta}/indice.json.`);
+      const j = await resp.json();
+      return (Array.isArray(j) ? j : j.retos || [])
+        .filter((a) => typeof a === 'string' && /^\d{4}-\d{2}-\d{2}.*\.md$/.test(a))
+        .map((a) => ({ it, archivo: a, fecha: a.slice(0, 10) }));
+    } catch (e) {
+      if (it === 'clima') throw e;   // sin la lista de Clima no hay app; las otras pueden faltar
+      return [];
+    }
+  }));
+  return listas.flat().sort((x, y) => x.fecha.localeCompare(y.fecha) || ORDEN_IT.indexOf(x.it) - ORDEN_IT.indexOf(y.it));
 }
 
 /* Descarga y lee un reto una sola vez; después lo guarda en memoria. */
 async function obtenerReto(entrada) {
-  if (retosCache[entrada.archivo]) return retosCache[entrada.archivo];
-  const resp = await fetch('retos/' + encodeURIComponent(entrada.archivo));
-  if (!resp.ok) throw new Error(`No se encontró el archivo retos/${entrada.archivo}.`);
+  const clave = claveArchivo(entrada);
+  if (retosCache[clave]) return retosCache[clave];
+  const carpeta = ITINERARIOS[entrada.it].carpeta;
+  const resp = await fetch(carpeta + '/' + encodeURIComponent(entrada.archivo));
+  if (!resp.ok) throw new Error(`No se encontró el archivo ${carpeta}/${entrada.archivo}.`);
   const r = parsearReto(await resp.text());
-  retosCache[entrada.archivo] = r;
+  retosCache[clave] = r;
   return r;
 }
+
+function mensajeError(e) {
+  return e instanceof TypeError ? 'Parece que no hay conexión y este reto aún no está guardado en el móvil. Ábrelo una vez con internet.' : e.message;
+}
+
+function reiniciarUi() { ui.pista = false; ui.msg = { b: null, a: null, q: null }; ui.fcVuelta = false; }
 
 async function abrirReto(entrada, ctx = 'hoy') {
   contexto = ctx;
@@ -915,17 +1060,80 @@ async function abrirReto(entrada, ctx = 'hoy') {
   try {
     reto = await obtenerReto(entrada);
     fechaReto = entrada.fecha;
-    ui.pista = false; ui.msg = { b: null, a: null, q: null };
+    itReto = entrada.it;
+    reiniciarUi();
     vista = { tipo: 'reto' };
   } catch (e) {
-    vista = { tipo: 'error', mensaje: e instanceof TypeError ? 'Parece que no hay conexión y este reto aún no está guardado en el móvil. Ábrelo una vez con internet.' : e.message };
+    itReto = entrada.it;
+    vista = { tipo: 'error', mensaje: mensajeError(e) };
   }
   render();
 }
 
 function etiqueta(e) {
-  return `${e.fecha} · ${e.archivo.replace(/\.md$/, '').slice(11).replace(/-/g, ' ')}`;
+  return `${ITINERARIOS[e.it].nombre}, ${e.fecha}: ${e.archivo.replace(/\.md$/, '').slice(11).replace(/-/g, ' ')}`;
 }
+
+/* ========= Hoy: una tarjeta por itinerario ========= */
+const CLAVE_ABIERTO = '365lockin.abierto';
+
+function abrirTarjeta(it) {
+  const t = vista.tarjetas?.find((x) => x.e.it === it);
+  if (!t || !t.reto) { abierto = t ? it : null; return; }
+  abierto = it; reto = t.reto; fechaReto = t.e.fecha; itReto = it;
+  reiniciarUi();
+}
+
+function htmlTarjetaHoy(t) {
+  const it = t.e.it, abierta = abierto === it;
+  const r = registroDe(it, t.e.fecha);
+  const rt = t.reto;
+  let estado = 'Sin empezar';
+  if (!rt) estado = 'No se ha podido abrir';
+  else if (retoCompleto(r)) estado = 'Completo';
+  else if (r?.intento) estado = 'Nivel básico hecho';
+  else if (empezado(r)) estado = 'A medias';
+  // En el puente, los dos temas que une («Mercado de carbono y Riesgo de mercado»).
+  const tema = !rt ? '' : it === 'puente'
+    ? temaLimpio(rt.tema).split(', ').filter((p) => sinAcentos(p) !== 'reto puente').join(' y ')
+    : temaDeReto(rt, it);
+  let cuerpo = '';
+  if (abierta) {
+    if (!rt) cuerpo = `<p class="mensaje mal">${esc(t.error)}</p>`;
+    else {
+      enTarjeta = true;
+      try { cuerpo = htmlReto(); } finally { enTarjeta = false; }
+    }
+  }
+  return `<section class="tarjeta-it it-${it} ${abierta ? 'abierta' : ''} ${retoCompleto(r) ? 'terminada' : ''}" id="tarjeta-${it}">
+      <button class="tarjeta-cab" data-accion="abrir-tarjeta" data-it="${it}" aria-expanded="${abierta}">
+        <span class="tc-texto">
+          <span class="tc-it">${ITINERARIOS[it].nombre}${tema && tema !== 'Sin tema' ? `<span class="tc-tema">${esc(tema)}</span>` : ''}</span>
+          <span class="tc-titulo">${rt ? inline(rt.titulo) : esc(t.e.archivo)}</span>
+        </span>
+        <span class="tc-estado">${rt ? `<strong>${fmt(r?.intento ? puntosBase(r) : 0)}</strong> de ${puntosMaximos(rt)}` : ''}<span class="tc-sub">${estado}</span></span>
+      </button>
+      ${abierta ? `<div class="tarjeta-cuerpo">${cuerpo}</div>` : ''}
+    </section>`;
+}
+
+function htmlHoy() {
+  const est = estadoActual();
+  return `<section class="seccion hoy">
+      <p class="fecha">${esc(fechaLarga(fechaCargada))}</p>
+      <h1 class="titulo-seccion">Hoy</h1>
+      <div class="tarjetas-hoy">${vista.tarjetas.map(htmlTarjetaHoy).join('')}</div>
+      <p class="nota nota-racha">${est.hechoHoy ? 'Hoy ya cuenta para tu racha.' : 'Termina el nivel básico de un reto y hoy contará para tu racha.'}</p>
+    </section>`;
+}
+
+acciones['abrir-tarjeta'] = (b) => {
+  const it = b.dataset.it;
+  if (abierto === it) abierto = null;
+  else abrirTarjeta(it);
+  try { localStorage.setItem(CLAVE_ABIERTO, abierto ? `${fechaCargada}|${abierto}` : ''); } catch (e) { /* sin almacenamiento */ }
+  render(abierto ? `tarjeta-${abierto}` : undefined);
+};
 
 async function iniciarVista() {
   fechaCargada = hoyISO();
@@ -939,8 +1147,22 @@ async function iniciarVista() {
     await abrirReto(indice[i]);
     return;
   }
-  const deHoy = indice.find((e) => e.fecha === fechaCargada);
-  if (deHoy) { await abrirReto(deHoy); return; }
+  const deHoy = ORDEN_IT.map((it) => indice.find((e) => e.it === it && e.fecha === fechaCargada)).filter(Boolean);
+  if (deHoy.length) {
+    vista = { tipo: 'cargando' }; render();
+    const tarjetas = await Promise.all(deHoy.map(async (e) => {
+      try { return { e, reto: await obtenerReto(e) }; } catch (err) { return { e, reto: null, error: mensajeError(err) }; }
+    }));
+    vista = { tipo: 'hoy', tarjetas };
+    let guardado = '';
+    try { guardado = localStorage.getItem(CLAVE_ABIERTO) || ''; } catch (e) { /* sin almacenamiento */ }
+    const [fechaG, itG] = guardado.split('|');
+    abierto = null;
+    if (fechaG === fechaCargada && tarjetas.some((t) => t.e.it === itG)) abrirTarjeta(itG);
+    else if (tarjetas.length === 1) abrirTarjeta(tarjetas[0].e.it);
+    render();
+    return;
+  }
   const proximo = indice.find((e) => e.fecha > fechaCargada);
   vista = {
     tipo: 'sin-reto',
@@ -957,6 +1179,7 @@ async function iniciar() {
   window.addEventListener('hashchange', () => { alCambiarRuta(); });
   document.addEventListener('change', (e) => {
     if (e.target.id === 'filtro-tema') { filtroArchivo.tema = e.target.value; render(); }
+    if (e.target.id === 'tema-recursos') location.hash = `#recursos/${itRecursos()}/${encodeURIComponent(e.target.value)}`;
   });
   if (MODO_PRUEBA) {
     $('aviso-prueba').hidden = false;
@@ -970,6 +1193,7 @@ async function iniciar() {
     if (e.key === 'Enter' && e.target.id?.startsWith('resp-')) { e.preventDefault(); comprobar(e.target.id.slice(5)); }
   });
   document.addEventListener('input', (e) => {
+    if (e.target.id === 'buscar-recursos') { actualizarBusqueda(e.target.value); return; }
     if (e.target.id !== 'razonamiento') return;
     const r = registro();
     r.razonamiento = e.target.value;
@@ -1078,8 +1302,9 @@ async function arrancar() {
   await alCambiarRuta();
   // Lee los retos pasados (para Progreso y Archivo) y los deja guardados para usarlos sin conexión.
   cargarTodos().then((nuevos) => { if (nuevos && ['progreso', 'archivo', 'perfil'].includes(ruta.seccion)) render(); });
-  indice.filter((e) => e.fecha > hoyISO()).forEach((e) => fetch('retos/' + encodeURIComponent(e.archivo)).catch(() => {}));
-  cargarRecursos().catch(() => {});
+  indice.filter((e) => e.fecha > hoyISO()).forEach((e) => fetch(ITINERARIOS[e.it].carpeta + '/' + encodeURIComponent(e.archivo)).catch(() => {}));
+  // Con los temas de Recursos cargados, los retos ya pueden enseñar su enlace «Ampliar en Recursos».
+  cargarRecursos().then((nuevos) => { if (nuevos && ruta.seccion === 'hoy' && vista.tipo === 'hoy' && abierto && !document.activeElement?.closest?.('textarea, input')) render(); }).catch(() => {});
 }
 
 if (typeof document !== 'undefined') {

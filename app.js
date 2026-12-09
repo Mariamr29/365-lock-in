@@ -6,6 +6,8 @@
 /* ========= Reglas ========= */
 const CLAVE = '365lockin.v1';                 // nombre del almacén en el dispositivo
 const MIN_RAZONAMIENTO = 20;                  // caracteres mínimos para ganar +5
+const INICIO_ANO = '2026-12-09';            // primer día de tu año de retos (la franja empieza aquí)
+const DIAS_ANO = 365;
 const PUNTOS = { intento: 10, acierto: 10, razonamiento: 5, intentoAvanzada: 10, aciertoAvanzada: 10, comprobacion: 5 };
 
 function multiplicador(racha) {
@@ -24,7 +26,7 @@ let reto = null;                    // reto abierto, ya interpretado
 let fechaReto = null;
 let fechaCargada = null;
 let vista = { tipo: 'cargando' };
-const ui = { pista: false, msg: { b: null, a: null } };
+const ui = { pista: false, msg: { b: null, a: null }, celebrar: false };
 
 /* Otras partes de la app (p. ej. la nube) pueden escuchar cuándo se guarda. */
 const alGuardar = [];
@@ -206,7 +208,7 @@ function puntosBase(r) {
    Un hueco de 1 o 2 días se cubre con el comodín del mes (si queda);
    si no, la racha vuelve a 0. Los puntos ya ganados nunca se pierden. */
 function calcularEstado(historial, fechasRetos, hoy) {
-  const res = { total: 0, racha: 0, hechoHoy: false, comodines: new Set(), puntosDia: {}, multDia: {} };
+  const res = { total: 0, racha: 0, hechoHoy: false, diasHechos: 0, comodines: new Set(), cubiertos: new Set(), fallados: new Set(), puntosDia: {}, multDia: {} };
   const hechos = Object.keys(historial).filter((f) => historial[f]?.intento && f <= hoy).sort();
   if (!hechos.length) return res;
   const dias = [...new Set([...fechasRetos, ...hechos])].filter((f) => f >= hechos[0] && f <= hoy).sort();
@@ -214,8 +216,8 @@ function calcularEstado(historial, fechasRetos, hoy) {
   const cerrarHueco = () => {
     if (!hueco.length) return;
     const mes = hueco[0].slice(0, 7);
-    if (hueco.length <= 2 && !res.comodines.has(mes)) res.comodines.add(mes);
-    else racha = 0;
+    if (hueco.length <= 2 && !res.comodines.has(mes)) { res.comodines.add(mes); hueco.forEach((d) => res.cubiertos.add(d)); }
+    else { racha = 0; hueco.forEach((d) => res.fallados.add(d)); }
     hueco = [];
   };
   for (const d of dias) {
@@ -223,6 +225,7 @@ function calcularEstado(historial, fechasRetos, hoy) {
     if (r && r.intento) {
       cerrarHueco();
       racha++;
+      res.diasHechos++;
       const m = multiplicador(racha);
       res.multDia[d] = m;
       res.puntosDia[d] = puntosBase(r) * m;
@@ -244,17 +247,81 @@ function estadoActual() {
 /* ========= Pintar la pantalla ========= */
 const $ = (id) => document.getElementById(id);
 
+function sumarDias(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return fechaISO(new Date(y, m - 1, d + n));
+}
+function diasEntre(a, b) {
+  const utc = (iso) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((utc(b) - utc(a)) / 864e5);
+}
+function fechaCorta(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
+}
+function retoCompleto(r) { return !!r && r.comprobacion !== null && r.comprobacion !== undefined; }
+
+/* La franja del año: una raya por día desde INICIO_ANO.
+   Alta y verde: reto completo. Media: solo intentado. Ámbar: cubierto por el comodín.
+   Baja y roja: fallado. Hoy lleva una marca debajo. */
+function htmlFranja(est) {
+  const hoy = hoyISO();
+  const idxHoy = diasEntre(INICIO_ANO, hoy);
+  let barras = '';
+  for (let i = 0; i < DIAS_ANO && i <= idxHoy; i++) {
+    const f = sumarDias(INICIO_ANO, i);
+    const r = datos.historial[f];
+    let clase = null, y = 0, h = 24;
+    if (r?.intento) { clase = retoCompleto(r) ? 'completo' : 'parcial'; if (clase === 'parcial') { y = 10; h = 14; } }
+    else if (est.cubiertos.has(f)) clase = 'comodin';
+    else if (est.fallados.has(f)) { clase = 'fallo'; y = 18; h = 6; }
+    if (!clase) continue;
+    const recien = f === hoy && ui.celebrar ? ' recien' : '';
+    barras += `<rect class="${clase}${recien}" x="${i}" y="${y}" width="1.02" height="${h}"/>`;
+  }
+  const fin = sumarDias(INICIO_ANO, DIAS_ANO - 1);
+  const dentro = idxHoy >= 0 && idxHoy < DIAS_ANO;
+  const izquierda = idxHoy < 0 ? `Empieza el ${fechaCorta(INICIO_ANO)}` : dentro ? `Día ${idxHoy + 1} de ${DIAS_ANO}` : 'Año completado';
+  return `<div class="franja">
+      <svg viewBox="0 0 ${DIAS_ANO} 24" preserveAspectRatio="none" role="img" aria-label="${esc(izquierda)}: ${est.diasHechos} días con reto hecho">
+        <rect class="pista-ano" x="0" y="0" width="${DIAS_ANO}" height="24"/>${barras}
+      </svg>
+      ${dentro ? `<span class="marca-hoy" style="left:${((idxHoy + 0.5) / DIAS_ANO) * 100}%"></span>` : ''}
+    </div>
+    <div class="franja-pie"><span>${izquierda}</span><span>${fechaCorta(fin)}</span></div>`;
+}
+
+let totalMostrado = null;
+
 function renderMarcadores() {
   const est = estadoActual();
   const multHoy = multiplicador(est.hechoHoy ? est.racha : est.racha + 1);
   const comodinLibre = !est.comodines.has(hoyISO().slice(0, 7));
   const siguiente = [7, 14, 30].find((n) => n > est.racha);
+  const totalEl = $('total');
+  if (totalMostrado !== null && est.total > totalMostrado && ui.celebrar) animarNumero(totalEl, totalMostrado, est.total);
+  else totalEl.innerHTML = htmlTotal(est.total);
+  totalMostrado = est.total;
+  $('ano').innerHTML = htmlFranja(est);
   $('marcadores').innerHTML = `
-    <div class="marcador"><strong>${fmt(est.total)}</strong><span>puntos</span></div>
-    <div class="marcador"><strong>${est.racha}</strong><span>racha</span></div>
-    <div class="marcador"><strong>x${fmt(multHoy)}</strong><span>hoy</span></div>
-    <div class="marcador"><strong>${comodinLibre ? '1' : '0'}</strong><span>comodín</span></div>`;
-  $('marcadores').title = siguiente ? `Te faltan ${siguiente - est.racha} días de racha para x${fmt(multiplicador(siguiente))}` : 'Multiplicador máximo';
+    <span><strong>${est.racha}</strong> ${est.racha === 1 ? 'día' : 'días'} de racha</span>
+    <span><strong>x${fmt(multHoy)}</strong> hoy</span>
+    <span>Comodín <strong>${comodinLibre ? 'disponible' : 'gastado'}</strong></span>`;
+  $('marcadores').title = siguiente ? `Con ${siguiente - est.racha} días más de racha llegas a x${fmt(multiplicador(siguiente))}` : 'Tienes el multiplicador máximo';
+}
+
+function htmlTotal(n) { return `<strong>${fmt(n)}</strong> puntos`; }
+
+function animarNumero(el, desde, hasta) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.innerHTML = htmlTotal(hasta); return; }
+  const t0 = performance.now(), dur = 900;
+  const paso = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    const v = desde + (hasta - desde) * (1 - Math.pow(1 - k, 3));
+    el.innerHTML = htmlTotal(k < 1 ? Math.round(v) : hasta);
+    if (k < 1) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
 }
 
 function multiplicadorDelReto(r) {
@@ -266,15 +333,18 @@ function multiplicadorDelReto(r) {
 function htmlPuntosHoy(r) {
   const mult = multiplicadorDelReto(r);
   const items = [
-    ['Intento', PUNTOS.intento, r.intento],
-    ['Acierto', PUNTOS.acierto, r.acierto],
+    ['Intentar la básica', PUNTOS.intento, r.intento],
+    ['Acertar la básica', PUNTOS.acierto, r.acierto],
     ['Razonamiento', PUNTOS.razonamiento, razonamientoValido(r)],
-    ['Intento avanzada', PUNTOS.intentoAvanzada, r.intentosA > 0],
-    ['Acierto avanzada', PUNTOS.aciertoAvanzada, r.aciertoA],
-    ['Comprobación', PUNTOS.comprobacion, r.comprobacion !== null],
+    ['Intentar la avanzada', PUNTOS.intentoAvanzada, r.intentosA > 0],
+    ['Acertar la avanzada', PUNTOS.aciertoAvanzada, r.aciertoA],
+    ['Comprobación', PUNTOS.comprobacion, retoCompleto(r)],
   ];
-  return `<div class="chips">${items.map(([n, p, ok]) => `<span class="chip ${ok ? 'hecho' : ''}">${ok ? '✓' : '○'} ${n} +${p}</span>`).join('')}</div>
-    <p class="total-hoy">${MODO_PRUEBA ? 'En prueba' : 'Hoy'}: <strong>${fmt(puntosBase(r) * mult)}</strong> puntos${mult > 1 ? ` · x${fmt(mult)} por tu racha` : ''}</p>`;
+  const max = items.reduce((s, [, p]) => s + p, 0);
+  const base = puntosBase(r);
+  return `<div class="medidor" aria-hidden="true">${items.map(([, p, ok]) => `<span class="${ok ? 'si' : ''}" style="flex:${p}"></span>`).join('')}</div>
+    <p class="puntos-linea"><span>${MODO_PRUEBA ? 'En prueba' : 'Hoy'}: <strong>${fmt(base)}</strong> de ${max} puntos</span>${mult > 1 ? `<span class="mult">x${fmt(mult)} por racha: ${fmt(base * mult)}</span>` : ''}</p>
+    <ul class="puntos-lista">${items.map(([n, p, ok]) => `<li class="${ok ? 'si' : ''}"><span>${n}</span><span>${ok ? '✓' : '+' + p}</span></li>`).join('')}</ul>`;
 }
 
 function htmlMensaje(m) {
@@ -295,96 +365,136 @@ function htmlPregunta(p, clave, r) {
   if (!activa) {
     if (p.tipo === 'abierta') return h;
     h += acertada
-      ? `<p class="mensaje ok">✓ Acertada en ${intentos} ${intentos === 1 ? 'intento' : 'intentos'}.</p>`
-      : `<p class="mensaje mal">No acertada. Respuesta correcta: ${htmlRespuestaCorrecta(p)}</p>`;
+      ? `<p class="resultado ok">Acertada en ${intentos} ${intentos === 1 ? 'intento' : 'intentos'}.</p>`
+      : `<p class="resultado mal">No acertada. Respuesta correcta: ${htmlRespuestaCorrecta(p)}</p>`;
     return h;
   }
 
+  let zona = '';
   if (!acertada && p.tipo === 'numerica') {
-    h += `<div class="fila-respuesta">
-        <input id="resp-${clave}" type="text" inputmode="decimal" autocomplete="off" placeholder="Tu respuesta" value="${esc(r.ultima[clave])}" aria-label="Tu respuesta">
+    zona += `<div class="fila-respuesta">
+        <input id="resp-${clave}" type="text" inputmode="decimal" autocomplete="off" placeholder="Tu respuesta" value="${esc(r.ultima[clave])}" aria-label="Tu respuesta en ${esc(p.unidad)}">
         <span class="unidad">${esc(p.unidad)}</span>
       </div>
-      <p class="nota">Usa coma para los decimales. Se acepta un margen de ±${fmt(p.tolerancia)} %.</p>`;
+      <p class="nota">Decimales con coma. Margen aceptado: ±${fmt(p.tolerancia)} %.</p>`;
   } else if (!acertada && p.tipo === 'opciones') {
-    h += `<div class="opciones">${p.opciones.map((o, i) => `
+    zona += `<div class="opciones">${p.opciones.map((o, i) => `
         <label class="opcion"><input type="radio" name="op-${clave}" value="${i}" ${String(r.ultima[clave]) === String(i) ? 'checked' : ''}><span>${inline(o.texto)}</span></label>`).join('')}
       </div>`;
   }
-  if (!acertada && p.tipo !== 'abierta') h += `<button class="boton" data-accion="comprobar-${clave}">Comprobar</button>`;
-  h += htmlMensaje(ui.msg[clave]);
+  if (!acertada && p.tipo !== 'abierta') zona += `<button class="boton" data-accion="comprobar-${clave}">Comprobar</button>`;
+  zona += htmlMensaje(ui.msg[clave]);
+  if (zona) h += `<div class="respuesta">${zona}</div>`;
 
-  h += `<button class="boton-texto" data-accion="pista" aria-expanded="${ui.pista}">${ui.pista ? 'Ocultar pista' : '💡 Ver pista'}</button>`;
+  h += `<button class="boton-texto" data-accion="pista" aria-expanded="${ui.pista}">${ui.pista ? 'Ocultar la pista' : 'Ver la pista'}</button>`;
   if (ui.pista) h += `<div class="pista">${md(reto.pista)}</div>`;
 
   if (clave === 'b' && intentos > 0) {
-    h += `<button class="boton ${acertada ? '' : 'secundario'}" data-accion="siguiente-b">${acertada ? 'Siguiente: pregunta avanzada →' : 'Pasar a la avanzada sin acertar'}</button>`;
+    h += `<button class="boton ${acertada ? '' : 'secundario'}" data-accion="siguiente-b">${acertada ? 'Ir a la pregunta avanzada' : 'Pasar a la avanzada sin acertar'}</button>`;
   }
   if (clave === 'a' && (intentos > 0 || p.tipo === 'abierta')) {
-    h += `<button class="boton ${acertada || p.tipo === 'abierta' ? '' : 'secundario'}" data-accion="ver-solucion">${acertada || p.tipo === 'abierta' ? 'Ver la solución →' : 'Ver la solución sin acertar'}</button>`;
+    const lista = acertada || p.tipo === 'abierta';
+    h += `<button class="boton ${lista ? '' : 'secundario'}" data-accion="ver-solucion">${lista ? 'Ver la solución' : 'Ver la solución sin acertar'}</button>`;
   }
   return h;
 }
 
 function htmlRazonamiento(r) {
-  const bloqueado = r.paso === 'solucion';
   const n = (r.razonamiento || '').trim().length;
-  if (bloqueado) {
-    return n ? `<div class="razonamiento-guardado">${esc(r.razonamiento)}</div>` : '<p class="nota">No escribiste razonamiento.</p>';
+  if (r.paso === 'solucion') {
+    return `<div class="razonamiento"><h3>Tu razonamiento</h3>${n ? `<p class="razonamiento-guardado">${esc(r.razonamiento)}</p>` : '<p class="nota">No escribiste razonamiento.</p>'}</div>`;
   }
-  return `<label for="razonamiento" class="nota">Explica cómo lo has pensado. Con al menos ${MIN_RAZONAMIENTO} caracteres ganas +${PUNTOS.razonamiento}. Puedes escribirlo hasta que veas la solución.</label>
-    <textarea id="razonamiento" rows="4" placeholder="Primero he calculado…">${esc(r.razonamiento)}</textarea>
-    <p class="nota" id="contador">${contadorTexto(n)}</p>`;
+  return `<div class="razonamiento">
+      <h3><label for="razonamiento">Tu razonamiento</label></h3>
+      <p class="nota">Explica cómo lo has pensado. Con ${MIN_RAZONAMIENTO} caracteres o más sumas +${PUNTOS.razonamiento}. Se cierra al ver la solución.</p>
+      <textarea id="razonamiento" rows="4" placeholder="Primero he calculado…">${esc(r.razonamiento)}</textarea>
+      <p class="nota" id="contador">${contadorTexto(n)}</p>
+    </div>`;
 }
 
 function contadorTexto(n) {
-  return n >= MIN_RAZONAMIENTO ? `✓ ${n} caracteres: +${PUNTOS.razonamiento} conseguidos` : `${n}/${MIN_RAZONAMIENTO} caracteres`;
+  return n >= MIN_RAZONAMIENTO ? `${n} caracteres: +${PUNTOS.razonamiento} conseguidos` : `${n} de ${MIN_RAZONAMIENTO} caracteres`;
 }
 
+/* Un panel sencillo para mensajes, errores y la pantalla de entrada. */
 function tarjeta(id, titulo, cuerpo, clase = '') {
-  return `<section class="tarjeta ${clase}" id="${id}"><h2>${titulo}</h2>${cuerpo}</section>`;
+  return `<section class="panel ${clase}" id="${id}"><h2>${titulo}</h2>${cuerpo}</section>`;
+}
+
+/* Cada paso del reto: hecho, actual, abierto (visible pero no es el foco) o pendiente (bloqueado). */
+function paso(id, titulo, estado, cuerpo) {
+  return `<li class="paso ${estado}" id="${id}">
+      <h2 class="paso-titulo">${titulo}</h2>
+      ${cuerpo ? `<div class="paso-cuerpo">${cuerpo}</div>` : ''}
+    </li>`;
 }
 
 function htmlReto() {
   const r = registro();
-  let h = `<section class="tarjeta portada">
+  const fase = { basica: 0, avanzada: 1, solucion: 2 }[r.paso] ?? 0;
+  const resp = r.comprobacion;
+  const respondida = resp !== null && resp !== undefined;
+  const pendiente = (texto) => `<p class="nota">${texto}</p>`;
+
+  let h = `<header class="reto-cabecera">
       <p class="fecha">${esc(fechaLarga(fechaReto))}</p>
-      ${reto.tema ? `<span class="tema">${esc(reto.tema)}</span>` : ''}
       <h1>${inline(reto.titulo)}</h1>
-      <div id="puntos-hoy">${htmlPuntosHoy(r)}</div>
-    </section>`;
-  h += tarjeta('tarjeta-contexto', 'Contexto', md(reto.contexto));
-  h += tarjeta('tarjeta-basica', 'Pregunta básica', htmlPregunta(reto.basica, 'b', r), r.paso === 'basica' ? 'activa' : '');
-  h += tarjeta('tarjeta-razonamiento', 'Tu razonamiento', htmlRazonamiento(r));
-  if (r.paso === 'avanzada' || r.paso === 'solucion') {
-    h += tarjeta('tarjeta-avanzada', 'Pregunta avanzada', htmlPregunta(reto.avanzada, 'a', r), r.paso === 'avanzada' ? 'activa' : '');
-  }
-  if (r.paso === 'solucion') {
-    h += tarjeta('tarjeta-solucion', 'Solución explicada', md(reto.solucion));
+      ${reto.tema ? `<p class="tema">${esc(reto.tema)}</p>` : ''}
+      <div id="puntos-hoy" class="puntos-hoy">${htmlPuntosHoy(r)}</div>
+    </header><ol class="pasos">`;
+
+  h += paso('paso-contexto', 'Contexto', r.intento ? 'hecho' : 'abierto', md(reto.contexto));
+  h += paso('paso-basica', 'Pregunta básica', fase === 0 ? 'actual' : 'hecho',
+    htmlPregunta(reto.basica, 'b', r) + htmlRazonamiento(r));
+
+  h += fase === 0
+    ? paso('paso-avanzada', 'Pregunta avanzada', 'pendiente', pendiente('Se abre después de la pregunta básica.'))
+    : paso('paso-avanzada', 'Pregunta avanzada', fase === 1 ? 'actual' : 'hecho', htmlPregunta(reto.avanzada, 'a', r));
+
+  h += fase < 2
+    ? paso('paso-solucion', 'Solución explicada', 'pendiente', pendiente('Se abre después de la pregunta avanzada.'))
+    : paso('paso-solucion', 'Solución explicada', 'hecho', md(reto.solucion));
+
+  if (fase < 2) {
+    h += paso('paso-comprobacion', 'Pregunta de comprobación', 'pendiente', pendiente('Después de leer la solución.'));
+  } else {
     const c = reto.comprobacion;
-    const resp = r.comprobacion;
     let cuerpo = `<div class="enunciado">${md(c.texto)}</div><div class="opciones">`;
     c.opciones.forEach((o, i) => {
-      if (resp === null) {
+      if (!respondida) {
         cuerpo += `<button class="opcion boton-opcion" data-accion="comprobacion" data-i="${i}">${inline(o.texto)}</button>`;
       } else {
         const clase = o.correcta ? 'correcta' : i === resp ? 'incorrecta' : 'apagada';
-        cuerpo += `<div class="opcion ${clase}">${o.correcta ? '✓ ' : i === resp ? '✗ ' : ''}${inline(o.texto)}</div>`;
+        const marca = o.correcta ? '<span class="marca">✓</span>' : i === resp ? '<span class="marca">✗</span>' : '';
+        cuerpo += `<div class="opcion ${clase}">${marca}<span>${inline(o.texto)}</span></div>`;
       }
     });
     cuerpo += '</div>';
-    if (resp !== null) {
+    if (respondida) {
       cuerpo += c.opciones[resp]?.correcta
-        ? `<p class="mensaje ok">¡Correcto! +${PUNTOS.comprobacion} puntos.</p>`
-        : `<p class="mensaje mal">No era esa, pero sumas +${PUNTOS.comprobacion} por responder.</p>`;
-      if (c.explicacion) cuerpo += `<p class="nota">${inline(c.explicacion)}</p>`;
+        ? `<p class="resultado ok">Correcto. Sumas +${PUNTOS.comprobacion}.</p>`
+        : `<p class="resultado mal">No era esa, pero sumas +${PUNTOS.comprobacion} por responder.</p>`;
+      if (c.explicacion) cuerpo += `<p class="explicacion">${inline(c.explicacion)}</p>`;
     }
-    h += tarjeta('tarjeta-comprobacion', 'Pregunta de comprobación', cuerpo, resp === null ? 'activa' : '');
-    if (resp !== null) {
-      h += tarjeta('tarjeta-concepto', 'Concepto y dónde ampliar', md(reto.concepto));
-      h += `<section class="tarjeta final"><h2>¡Reto completado!</h2>
-        <p>Hoy has sumado <strong>${fmt(puntosBase(r) * multiplicadorDelReto(r))}</strong> puntos.${MODO_PRUEBA ? ' (Modo prueba: no cuenta.)' : ' Vuelve mañana para mantener la racha.'}</p></section>`;
-    }
+    h += paso('paso-comprobacion', 'Pregunta de comprobación', respondida ? 'hecho' : 'actual', cuerpo);
+  }
+
+  h += respondida
+    ? paso('paso-concepto', 'Concepto y dónde ampliar', 'hecho', md(reto.concepto))
+    : paso('paso-concepto', 'Concepto y dónde ampliar', 'pendiente', pendiente('Al responder la comprobación.'));
+  h += '</ol>';
+
+  if (respondida) {
+    const est = estadoActual();
+    const dia = diasEntre(INICIO_ANO, fechaReto) + 1;
+    const pts = fmt(puntosBase(r) * multiplicadorDelReto(r));
+    h += `<section class="cierre" id="cierre">
+        <h2>Reto completado</h2>
+        ${MODO_PRUEBA
+          ? `<p>Has hecho ${pts} puntos. En modo prueba no cuentan.</p>`
+          : `<p>Hoy sumas <strong>${pts} puntos</strong> y tu racha es de <strong>${est.racha} ${est.racha === 1 ? 'día' : 'días'}</strong>.</p>
+             ${dia >= 1 && dia < DIAS_ANO ? `<p class="nota">Mañana, el día ${dia + 1} de ${DIAS_ANO}.</p>` : ''}`}
+      </section>`;
   }
   return h;
 }
@@ -397,7 +507,8 @@ function render(irA) {
   else if (vista.tipo === 'error') c.innerHTML = tarjeta('error', 'No se ha podido abrir el reto', `<p>${esc(vista.mensaje)}</p>`, 'error');
   else if (vista.tipo === 'sin-reto') c.innerHTML = tarjeta('sin-reto', 'Hoy no hay reto', vista.html);
   else c.innerHTML = htmlReto();
-  if (irA) $(irA)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  ui.celebrar = false;
+  if (irA) $(irA)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
 function actualizarPuntos() {
@@ -426,8 +537,8 @@ function comprobar(clave) {
   else { r.intentosA++; if (ok) r.aciertoA = true; }
   const n = clave === 'b' ? r.intentosB : r.intentosA;
   ui.msg[clave] = ok
-    ? { tipo: 'ok', texto: `¡Correcto! Lo has conseguido en ${n} ${n === 1 ? 'intento' : 'intentos'}.` }
-    : { tipo: 'mal', texto: `No es correcto (intento ${n}). Puedes volver a intentarlo tantas veces como quieras.` };
+    ? { tipo: 'ok', texto: `Correcto, en ${n} ${n === 1 ? 'intento' : 'intentos'}.` }
+    : { tipo: 'mal', texto: `No es correcto (intento ${n}). Revisa el cálculo y vuelve a probar: no hay límite de intentos.` };
   persistir();
   render();
 }
@@ -440,19 +551,20 @@ const acciones = {
     const r = registro();
     if (!r.acierto && !confirm('¿Pasar a la avanzada sin acertar? Ya no podrás volver a responder la básica.')) return;
     r.paso = 'avanzada'; ui.pista = false;
-    persistir(); render('tarjeta-avanzada');
+    persistir(); render('paso-avanzada');
   },
   'ver-solucion': () => {
     const r = registro();
     if (reto.avanzada.tipo !== 'abierta' && !r.aciertoA && !confirm('¿Ver la solución sin acertar la avanzada? Tu razonamiento quedará cerrado.')) return;
     r.paso = 'solucion'; ui.pista = false;
-    persistir(); render('tarjeta-solucion');
+    persistir(); render('paso-solucion');
   },
   'comprobacion': (b) => {
     const r = registro();
     if (r.paso !== 'solucion' || r.comprobacion !== null) return;
     r.comprobacion = Number(b.dataset.i);
-    persistir(); render('tarjeta-comprobacion');
+    ui.celebrar = !MODO_PRUEBA;
+    persistir(); render('paso-comprobacion');
   },
   'reiniciar-prueba': () => {
     delete pruebaMem[fechaReto];
@@ -563,7 +675,7 @@ function pintarCuenta() {
 }
 
 function htmlLogin() {
-  return `<section class="tarjeta activa">
+  return `<section class="panel">
     <h2>Entra en tu cuenta</h2>
     <p>Tu progreso se guarda en este móvil y en la nube, así no se pierde si cambias de teléfono.</p>
     <form id="form-login" novalidate>

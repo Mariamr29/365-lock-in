@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>365 lock-in</title>
   <meta name="description" content="Reto diario de climate quant: energía, carbono, estadística y finanzas sostenibles.">
-  <meta name="theme-color" content="#0f5132">
+  <meta name="theme-color" content="#17232B">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="iconos/icono-180.png">
@@ -13,16 +13,24 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="365 lock-in">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preload" href="fuentes/ibm-plex-serif-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fuentes/ibm-plex-sans-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
   <header class="cabecera">
-    <div class="marca">365 <span>lock-in</span></div>
-    <div class="marcadores" id="marcadores"></div>
+    <div class="cabecera-interior">
+      <div class="cabecera-fila">
+        <span class="nombre-app">365 lock-in</span>
+        <span class="total" id="total"></span>
+      </div>
+      <div class="ano" id="ano"></div>
+      <div class="marcadores" id="marcadores"></div>
+    </div>
   </header>
 
   <div class="aviso-prueba" id="aviso-prueba" hidden>
-    <strong>Modo prueba</strong>: nada de lo que hagas aquí cuenta ni se guarda.
+    <p><strong>Modo prueba.</strong> Lo que hagas aquí no cuenta ni se guarda.</p>
     <div class="fila-prueba">
       <select id="selector-prueba" aria-label="Elegir reto"></select>
       <button class="boton-texto" data-accion="reiniciar-prueba">Reiniciar</button>

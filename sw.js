@@ -1,12 +1,14 @@
 /* Guarda la app en el móvil para que funcione sin conexión.
    Siempre intenta descargar la versión nueva; si no hay red (o tarda), usa la guardada.
    Si cambias el diseño o el código, sube el número de VERSION. */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = '365-lock-in-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'estilos.css', 'config.js', 'nube.js', 'app.js', 'manifest.json',
   'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
   'retos/indice.json',
+  'fuentes/ibm-plex-serif-400-normal.woff2', 'fuentes/ibm-plex-serif-400-italic.woff2', 'fuentes/ibm-plex-serif-600-normal.woff2',
+  'fuentes/ibm-plex-sans-400-normal.woff2', 'fuentes/ibm-plex-sans-600-normal.woff2',
 ];
 
 self.addEventListener('install', (e) => {

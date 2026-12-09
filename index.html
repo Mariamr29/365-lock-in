@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>365 lock-in</title>
+  <meta name="description" content="Reto diario de climate quant: energía, carbono, estadística y finanzas sostenibles.">
+  <meta name="theme-color" content="#0f5132">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="iconos/icono-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="365 lock-in">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="marca">365 <span>lock-in</span></div>
+    <div class="marcadores" id="marcadores"></div>
+  </header>
+
+  <div class="aviso-prueba" id="aviso-prueba" hidden>
+    <strong>Modo prueba</strong>: nada de lo que hagas aquí cuenta ni se guarda.
+    <div class="fila-prueba">
+      <select id="selector-prueba" aria-label="Elegir reto"></select>
+      <button class="boton-texto" data-accion="reiniciar-prueba">Reiniciar</button>
+      <a href="./">Salir</a>
+    </div>
+  </div>
+
+  <main id="contenido"></main>
+
+  <footer class="pie">
+    <div id="cuenta" class="cuenta"></div>
+    <details>
+      <summary>Cómo se puntúa</summary>
+      <ul>
+        <li>Intentar la pregunta básica: 10 puntos.</li>
+        <li>Acertarla (intentos ilimitados): +10.</li>
+        <li>Escribir tu razonamiento (mínimo 20 caracteres): +5.</li>
+        <li>Intentar la pregunta avanzada: +10. Acertarla: +10.</li>
+        <li>Leer la solución y responder la comprobación: +5.</li>
+        <li>Racha de días seguidos: x1,25 desde 7 días, x1,5 desde 14 y x2 desde 30.</li>
+        <li>Un comodín al mes cubre hasta 2 días seguidos sin hacer el reto.</li>
+        <li>Si fallas sin comodín, la racha vuelve a 0, pero tus puntos se quedan.</li>
+      </ul>
+    </details>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="nube.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

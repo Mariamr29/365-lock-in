@@ -1,0 +1,49 @@
+/* Guarda la app en el móvil para que funcione sin conexión.
+   Siempre intenta descargar la versión nueva; si no hay red (o tarda), usa la guardada.
+   Si cambias el diseño o el código, sube el número de VERSION. */
+const VERSION = 'v3';
+const CACHE = '365-lock-in-' + VERSION;
+const ARCHIVOS = [
+  './', 'index.html', 'estilos.css', 'config.js', 'nube.js', 'app.js', 'manifest.json',
+  'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
+  'retos/indice.json',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(ARCHIVOS);
+    try {
+      const j = await (await fetch('retos/indice.json', { cache: 'no-cache' })).json();
+      await cache.addAll((j.retos || []).map((a) => 'retos/' + encodeURIComponent(a)));
+    } catch (err) { /* se descargarán al abrir la app */ }
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith(redPrimero(req));
+});
+
+async function redPrimero(req) {
+  const cache = await caches.open(CACHE);
+  const red = fetch(req, { cache: 'no-cache' }).then((r) => {
+    if (r.ok) cache.put(req, r.clone());
+    return r;
+  });
+  const guardado = await cache.match(req, { ignoreSearch: true });
+  if (!guardado) {
+    return red.catch(async () => (req.mode === 'navigate' && (await cache.match('./'))) || Response.error());
+  }
+  const espera = new Promise((res) => setTimeout(() => res(guardado), 3000));
+  return Promise.race([red.catch(() => guardado), espera]);
+}

@@ -20,7 +20,12 @@ function multiplicador(racha) {
 /* ========= Estado ========= */
 const MODO_PRUEBA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('prueba');
 let datos = cargarDatos();          // { historial: { 'AAAA-MM-DD': registro } }
-const pruebaMem = {};               // en modo prueba nada se guarda
+const pruebaMem = {};               // en modo prueba o repaso nada se guarda
+let contexto = 'hoy';               // 'hoy' (el reto del día) o 'repaso' (un reto pasado abierto desde el Archivo)
+let ruta = { seccion: 'hoy', arg: null };
+const retosCache = {};              // archivo -> reto ya leído (null si no se pudo leer)
+function sinPuntos() { return MODO_PRUEBA || contexto === 'repaso'; }
+function nombreSinPuntos() { return contexto === 'repaso' ? 'repaso' : 'modo prueba'; }
 let indice = [];                    // [{ archivo, fecha }]
 let reto = null;                    // reto abierto, ya interpretado
 let fechaReto = null;
@@ -44,7 +49,7 @@ function guardarLocal() {
 }
 
 function persistir() {
-  if (MODO_PRUEBA) return;
+  if (sinPuntos()) return;
   guardarLocal();
   alGuardar.forEach((f) => f());
 }
@@ -60,7 +65,7 @@ function registroVacio() {
 }
 
 function registro() {
-  const almacen = MODO_PRUEBA ? pruebaMem : datos.historial;
+  const almacen = sinPuntos() ? pruebaMem : datos.historial;
   if (!almacen[fechaReto]) almacen[fechaReto] = registroVacio();
   const r = almacen[fechaReto];
   for (const [k, v] of Object.entries(registroVacio())) if (r[k] === undefined) r[k] = v;
@@ -260,7 +265,7 @@ function puntosBase(r) {
    Un hueco de 1 o 2 días se cubre con el comodín del mes (si queda);
    si no, la racha vuelve a 0. Los puntos ya ganados nunca se pierden. */
 function calcularEstado(historial, fechasRetos, hoy) {
-  const res = { total: 0, racha: 0, hechoHoy: false, diasHechos: 0, comodines: new Set(), cubiertos: new Set(), fallados: new Set(), puntosDia: {}, multDia: {} };
+  const res = { total: 0, racha: 0, hechoHoy: false, diasHechos: 0, mejorRacha: 0, comodines: new Set(), cubiertos: new Set(), fallados: new Set(), puntosDia: {}, multDia: {} };
   const hechos = Object.keys(historial).filter((f) => historial[f]?.intento && f <= hoy).sort();
   if (!hechos.length) return res;
   const dias = [...new Set([...fechasRetos, ...hechos])].filter((f) => f >= hechos[0] && f <= hoy).sort();
@@ -278,6 +283,7 @@ function calcularEstado(historial, fechasRetos, hoy) {
       cerrarHueco();
       racha++;
       res.diasHechos++;
+      res.mejorRacha = Math.max(res.mejorRacha, racha);
       const m = multiplicador(racha);
       res.multDia[d] = m;
       res.puntosDia[d] = puntosBase(r) * m;
@@ -316,7 +322,7 @@ function retoCompleto(r) { return !!r && r.comprobacion !== null && r.comprobaci
 /* La franja del año: una raya por día desde INICIO_ANO.
    Alta y verde: reto completo. Media: solo intentado. Ámbar: cubierto por el comodín.
    Baja y roja: fallado. Hoy lleva una marca debajo. */
-function htmlFranja(est) {
+function htmlFranja(est, grande = false) {
   const hoy = hoyISO();
   const idxHoy = diasEntre(INICIO_ANO, hoy);
   let barras = '';
@@ -334,12 +340,23 @@ function htmlFranja(est) {
   const fin = sumarDias(INICIO_ANO, DIAS_ANO - 1);
   const dentro = idxHoy >= 0 && idxHoy < DIAS_ANO;
   const izquierda = idxHoy < 0 ? `Empieza el ${fechaCorta(INICIO_ANO)}` : dentro ? `Día ${idxHoy + 1} de ${DIAS_ANO}` : 'Año completado';
-  return `<div class="franja">
-      <svg viewBox="0 0 ${DIAS_ANO} 24" preserveAspectRatio="none" role="img" aria-label="${esc(izquierda)}: ${est.diasHechos} días con reto hecho">
+  const franja = `<div class="franja ${grande ? 'grande' : 'mini'}">
+      <svg viewBox="0 0 ${DIAS_ANO} 24" preserveAspectRatio="none" role="img" aria-label="${esc(izquierda)}: ${est.diasHechos} ${est.diasHechos === 1 ? 'día' : 'días'} con reto hecho">
         <rect class="pista-ano" x="0" y="0" width="${DIAS_ANO}" height="24"/>${barras}
       </svg>
       ${dentro ? `<span class="marca-hoy" style="left:${((idxHoy + 0.5) / DIAS_ANO) * 100}%"></span>` : ''}
-    </div>
+    </div>`;
+  if (!grande) return franja;
+  // Marcas de mes bajo la franja grande
+  let meses = '';
+  for (let i = 0; i < DIAS_ANO - 10; i++) {
+    const f = sumarDias(INICIO_ANO, i);
+    if (i > 0 && !f.endsWith('-01')) continue;
+    const [y, m] = f.split('-').map(Number);
+    const nombre = new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+    meses += `<span style="left:${(i / DIAS_ANO) * 100}%">${esc(nombre)}</span>`;
+  }
+  return `${franja}<div class="meses" aria-hidden="true">${meses}</div>
     <div class="franja-pie"><span>${izquierda}</span><span>${fechaCorta(fin)}</span></div>`;
 }
 
@@ -347,19 +364,22 @@ let totalMostrado = null;
 
 function renderMarcadores() {
   const est = estadoActual();
-  const multHoy = multiplicador(est.hechoHoy ? est.racha : est.racha + 1);
-  const comodinLibre = !est.comodines.has(hoyISO().slice(0, 7));
-  const siguiente = [7, 14, 30].find((n) => n > est.racha);
+  const rachaHoy = est.hechoHoy ? est.racha : est.racha + 1;
+  const multHoy = multiplicador(rachaHoy);
+  const siguiente = [7, 14, 30].find((n) => n > rachaHoy);
   const totalEl = $('total');
   if (totalMostrado !== null && est.total > totalMostrado && ui.celebrar) animarNumero(totalEl, totalMostrado, est.total);
   else totalEl.innerHTML = htmlTotal(est.total);
   totalMostrado = est.total;
-  $('ano').innerHTML = htmlFranja(est);
+  $('ano').innerHTML = ruta.seccion === 'progreso' ? '' : htmlFranja(est);
+  $('ano').hidden = ruta.seccion === 'progreso';
+  const idx = diasEntre(INICIO_ANO, hoyISO());
+  const dia = idx < 0 ? `Empieza el ${fechaCorta(INICIO_ANO)}` : idx < DIAS_ANO ? `Día ${idx + 1} de ${DIAS_ANO}` : 'Año completado';
   $('marcadores').innerHTML = `
+    <span>${dia}</span>
     <span><strong>${est.racha}</strong> ${est.racha === 1 ? 'día' : 'días'} de racha</span>
-    <span><strong>x${fmt(multHoy)}</strong> hoy</span>
-    <span>Comodín <strong>${comodinLibre ? 'disponible' : 'gastado'}</strong></span>`;
-  $('marcadores').title = siguiente ? `Con ${siguiente - est.racha} días más de racha llegas a x${fmt(multiplicador(siguiente))}` : 'Tienes el multiplicador máximo';
+    <span><strong>x${fmt(multHoy)}</strong> hoy</span>`;
+  $('marcadores').title = siguiente ? `Con ${siguiente - rachaHoy} días más de racha llegas a x${fmt(multiplicador(siguiente))}` : 'Tienes el multiplicador máximo';
 }
 
 function htmlTotal(n) { return `<strong>${fmt(n)}</strong> puntos`; }
@@ -377,7 +397,7 @@ function animarNumero(el, desde, hasta) {
 }
 
 function multiplicadorDelReto(r) {
-  if (MODO_PRUEBA) return 1;
+  if (sinPuntos()) return 1;
   const est = estadoActual();
   return r.intento ? est.multDia[fechaReto] || 1 : multiplicador(est.racha + 1);
 }
@@ -410,7 +430,7 @@ function htmlPuntosHoy(r) {
   const max = items.reduce((s, [, p]) => s + p, 0);
   const base = puntosBase(r);
   return `<div class="medidor" aria-hidden="true">${items.map(([, p, ok]) => `<span class="${ok ? 'si' : ''}" style="flex:${p}"></span>`).join('')}</div>
-    <p class="puntos-linea"><span>${MODO_PRUEBA ? 'En prueba' : 'Hoy'}: <strong>${fmt(base)}</strong> de ${max} puntos</span>${mult > 1 ? `<span class="mult">x${fmt(mult)} por racha: ${fmt(base * mult)}</span>` : ''}</p>
+    <p class="puntos-linea"><span>${sinPuntos() ? (contexto === 'repaso' ? 'En repaso' : 'En prueba') : 'Hoy'}: <strong>${fmt(base)}</strong> de ${max} puntos</span>${mult > 1 ? `<span class="mult">${base > 0 ? `x${fmt(mult)} por racha: ${fmt(base * mult)}` : `x${fmt(mult)} por tu racha`}</span>` : ''}</p>
     <ul class="puntos-lista">${items.map(([n, p, ok]) => `<li class="${ok ? 'si' : ''}"><span>${n}</span><span>${ok ? '✓' : '+' + p}</span></li>`).join('')}</ul>`;
 }
 
@@ -558,8 +578,8 @@ function htmlReto() {
     const pts = fmt(puntosBase(r) * multiplicadorDelReto(r));
     h += `<section class="cierre" id="cierre">
         <h2>Reto completado</h2>
-        ${MODO_PRUEBA
-          ? `<p>Has hecho ${pts} puntos. En modo prueba no cuentan.</p>`
+        ${sinPuntos()
+          ? `<p>Has hecho ${pts} puntos. En ${nombreSinPuntos()} no cuentan.</p>`
           : `<p>Hoy sumas <strong>${pts} puntos</strong> y tu racha es de <strong>${est.racha} ${est.racha === 1 ? 'día' : 'días'}</strong>.</p>
              ${dia >= 1 && dia < DIAS_ANO ? `<p class="nota">Mañana, el día ${dia + 1} de ${DIAS_ANO}.</p>` : ''}`}
       </section>`;
@@ -568,13 +588,22 @@ function htmlReto() {
 }
 
 function render(irA) {
+  const login = vista.tipo === 'login';
+  document.body.classList.toggle('sin-barra', login);
   renderMarcadores();
+  if (typeof pintarBarra === 'function') pintarBarra();
+  if (MODO_PRUEBA) $('aviso-prueba').hidden = login || ruta.seccion !== 'hoy';
   const c = $('contenido');
-  if (vista.tipo === 'login') c.innerHTML = htmlLogin();
-  else if (vista.tipo === 'cargando') c.innerHTML = '<p class="cargando">Cargando…</p>';
-  else if (vista.tipo === 'error') c.innerHTML = tarjeta('error', 'No se ha podido abrir el reto', `<p>${esc(vista.mensaje)}</p>`, 'error');
-  else if (vista.tipo === 'sin-reto') c.innerHTML = tarjeta('sin-reto', 'Hoy no hay reto', vista.html);
-  else c.innerHTML = htmlReto();
+  if (login) c.innerHTML = htmlLogin();
+  else if (ruta.seccion !== 'hoy' && ruta.seccion !== 'repaso') c.innerHTML = htmlSeccion();
+  else {
+    const aviso = ruta.seccion === 'repaso' ? htmlAvisoRepaso() : '';
+    if (vista.tipo === 'cargando') c.innerHTML = '<p class="cargando">Cargando…</p>';
+    else if (vista.tipo === 'error') c.innerHTML = aviso + tarjeta('error', 'No se ha podido abrir el reto', `<p>${esc(vista.mensaje)}</p>`, 'error');
+    else if (vista.tipo === 'sin-reto') c.innerHTML = tarjeta('sin-reto', 'Hoy no hay reto', vista.html);
+    else c.innerHTML = aviso + htmlReto();
+  }
+  if (ruta.seccion === 'perfil') pintarCuenta();
   ui.celebrar = false;
   if (irA) $(irA)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
@@ -633,7 +662,7 @@ const acciones = {
     const abierta = reto.formato === 2 ? r.fase === 'comprobacion' : r.paso === 'solucion';
     if (!abierta || r.comprobacion !== null) return;
     r.comprobacion = Number(b.dataset.i);
-    ui.celebrar = !MODO_PRUEBA;
+    ui.celebrar = !sinPuntos();
     persistir(); render('paso-comprobacion');
   },
   'reiniciar-prueba': () => {
@@ -736,8 +765,8 @@ function htmlCierre(r) {
   const pts = fmt(puntosBase(r) * multiplicadorDelReto(r));
   return `<section class="cierre" id="cierre">
       <h2>Reto completado</h2>
-      ${MODO_PRUEBA
-        ? `<p>Has hecho ${pts} puntos. En modo prueba no cuentan.</p>`
+      ${sinPuntos()
+        ? `<p>Has hecho ${pts} puntos. En ${nombreSinPuntos()} no cuentan.</p>`
         : `<p>Hoy sumas <strong>${pts} puntos</strong> y tu racha es de <strong>${est.racha} ${est.racha === 1 ? 'día' : 'días'}</strong>.</p>
            ${dia >= 1 && dia < DIAS_ANO ? `<p class="nota">Mañana, el día ${dia + 1} de ${DIAS_ANO}.</p>` : ''}`}
     </section>`;
@@ -869,12 +898,21 @@ async function cargarIndice() {
     .sort((x, y) => x.fecha.localeCompare(y.fecha));
 }
 
-async function abrirReto(entrada) {
+/* Descarga y lee un reto una sola vez; después lo guarda en memoria. */
+async function obtenerReto(entrada) {
+  if (retosCache[entrada.archivo]) return retosCache[entrada.archivo];
+  const resp = await fetch('retos/' + encodeURIComponent(entrada.archivo));
+  if (!resp.ok) throw new Error(`No se encontró el archivo retos/${entrada.archivo}.`);
+  const r = parsearReto(await resp.text());
+  retosCache[entrada.archivo] = r;
+  return r;
+}
+
+async function abrirReto(entrada, ctx = 'hoy') {
+  contexto = ctx;
   vista = { tipo: 'cargando' }; render();
   try {
-    const resp = await fetch('retos/' + encodeURIComponent(entrada.archivo));
-    if (!resp.ok) throw new Error(`No se encontró el archivo retos/${entrada.archivo}.`);
-    reto = parsearReto(await resp.text());
+    reto = await obtenerReto(entrada);
     fechaReto = entrada.fecha;
     ui.pista = false; ui.msg = { b: null, a: null, q: null };
     vista = { tipo: 'reto' };
@@ -890,6 +928,7 @@ function etiqueta(e) {
 
 async function iniciarVista() {
   fechaCargada = hoyISO();
+  contexto = 'hoy';
   if (MODO_PRUEBA) {
     const sel = $('selector-prueba');
     sel.innerHTML = indice.map((e, i) => `<option value="${i}">${esc(etiqueta(e))}</option>`).join('');
@@ -912,9 +951,15 @@ async function iniciarVista() {
 }
 
 async function iniciar() {
+  ruta = leerRuta();
+  Object.assign(acciones, accionesSecciones);
+  window.addEventListener('hashchange', () => { alCambiarRuta(); });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'filtro-tema') { filtroArchivo.tema = e.target.value; render(); }
+  });
   if (MODO_PRUEBA) {
     $('aviso-prueba').hidden = false;
-    $('selector-prueba').addEventListener('change', (e) => abrirReto(indice[Number(e.target.value)]));
+    $('selector-prueba').addEventListener('change', (e) => abrirReto(indice[Number(e.target.value)], 'hoy'));
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-accion]');
@@ -933,7 +978,7 @@ async function iniciar() {
   });
   // Si la app se queda abierta y cambia el día, carga el reto nuevo.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !MODO_PRUEBA && vista.tipo !== 'login' && fechaCargada !== hoyISO()) iniciarVista();
+    if (!document.hidden && !MODO_PRUEBA && vista.tipo !== 'login' && ruta.seccion === 'hoy' && fechaCargada !== hoyISO()) iniciarVista();
   });
 
   document.addEventListener('submit', (e) => {
@@ -1029,9 +1074,11 @@ async function arrancar() {
     render();
     return;
   }
-  await iniciarVista();
-  // Descarga todos los retos para que funcionen sin conexión.
-  indice.forEach((e) => fetch('retos/' + encodeURIComponent(e.archivo)).catch(() => {}));
+  await alCambiarRuta();
+  // Lee los retos pasados (para Progreso y Archivo) y los deja guardados para usarlos sin conexión.
+  cargarTodos().then((nuevos) => { if (nuevos && ['progreso', 'archivo', 'perfil'].includes(ruta.seccion)) render(); });
+  indice.filter((e) => e.fecha > hoyISO()).forEach((e) => fetch('retos/' + encodeURIComponent(e.archivo)).catch(() => {}));
+  cargarBiblioteca().catch(() => {});
 }
 
 if (typeof document !== 'undefined') {

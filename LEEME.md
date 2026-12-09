@@ -10,6 +10,8 @@ Reto diario de climate quant (energía, carbono, estadística y finanzas sosteni
 | `estilos.css` | El diseño. |
 | `app.js` | La lógica: retos, puntos, racha y comodín. |
 | `nube.js` | Las cuentas y la copia en la nube (Supabase). |
+| `secciones.js` | La barra de abajo y las secciones Progreso, Archivo, Biblioteca y Perfil. |
+| `biblioteca/` | Los 7 capítulos de teoría, uno por día de la semana. |
 | `config.js` | Dirección y clave pública de tu proyecto de Supabase. |
 | `supabase.sql` | Crea la tabla del progreso en Supabase (se usa una sola vez). |
 | `sw.js` y `manifest.json` | Hacen que se pueda instalar y que funcione sin conexión. |
@@ -23,6 +25,18 @@ Reto diario de climate quant (energía, carbono, estadística y finanzas sosteni
 4. Revísalo en el **modo prueba**: añade `?prueba` al final de la dirección de la app. Ahí puedes abrir cualquier reto; nada cuenta ni se guarda. Si el archivo tiene algún error de formato, la app te dirá cuál.
 
 La app también sigue leyendo los retos del formato antiguo (8 apartados con una pregunta básica y una avanzada).
+
+## Las secciones
+
+- **Hoy**: el reto del día.
+- **Progreso**: la franja de 365 días (desde el 9 de diciembre de 2026), puntos, racha, multiplicador, comodín y el % de acierto por tema. El tema sale de la línea `Tema:` del reto, sin el día ni el bloque.
+- **Archivo**: los retos pasados. Los que tienen alguna pregunta fallada llevan la etiqueta «Para repasar». Al tocar uno se abre para repetirlo, sin sumar puntos.
+- **Biblioteca**: 7 capítulos, uno por día de la semana.
+- **Perfil**: tu cuenta, los logros y las reglas de puntuación.
+
+## Añadir contenido a la Biblioteca
+
+Cada capítulo es un archivo de la carpeta `biblioteca/` (`lunes.md`, `martes.md`…). Tiene tres apartados: `## Teoría`, `## Papers` y `## Fuentes oficiales`. Escribe la teoría en Markdown y los papers y fuentes como enlaces `- [Nombre](https://…)`. Mira `biblioteca/PLANTILLA.md`. Para cambiar el título de un capítulo, edita `biblioteca/indice.json`.
 
 ## Ver la app en el ordenador
 

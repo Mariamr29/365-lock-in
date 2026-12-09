@@ -1,0 +1,12 @@
+{
+  "nota": "Los 7 capítulos de la Biblioteca, uno por día de la semana. Para añadir contenido, rellena el archivo .md de cada capítulo (mira PLANTILLA.md).",
+  "capitulos": [
+    { "dia": "lunes", "titulo": "Energía y gas", "archivo": "lunes.md" },
+    { "dia": "martes", "titulo": "Probabilidad y estadística", "archivo": "martes.md" },
+    { "dia": "miercoles", "titulo": "Mercado de carbono", "archivo": "miercoles.md" },
+    { "dia": "jueves", "titulo": "Riesgo físico", "archivo": "jueves.md" },
+    { "dia": "viernes", "titulo": "Finanzas sostenibles", "archivo": "viernes.md" },
+    { "dia": "sabado", "titulo": "Métodos cuantitativos", "archivo": "sabado.md" },
+    { "dia": "domingo", "titulo": "Macro y energía", "archivo": "domingo.md" }
+  ]
+}

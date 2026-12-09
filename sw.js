@@ -1,10 +1,10 @@
 /* Guarda la app en el móvil para que funcione sin conexión.
    Siempre intenta descargar la versión nueva; si no hay red (o tarda), usa la guardada.
    Si cambias el diseño o el código, sube el número de VERSION. */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = '365-lock-in-' + VERSION;
 const ARCHIVOS = [
-  './', 'index.html', 'estilos.css', 'config.js', 'nube.js', 'app.js', 'manifest.json',
+  './', 'index.html', 'estilos.css', 'config.js', 'nube.js', 'secciones.js', 'app.js', 'manifest.json',
   'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png',
   'retos/indice.json',
   'fuentes/ibm-plex-serif-400-normal.woff2', 'fuentes/ibm-plex-serif-400-italic.woff2', 'fuentes/ibm-plex-serif-600-normal.woff2',
@@ -19,6 +19,10 @@ self.addEventListener('install', (e) => {
       const j = await (await fetch('retos/indice.json', { cache: 'no-cache' })).json();
       await cache.addAll((j.retos || []).map((a) => 'retos/' + encodeURIComponent(a)));
     } catch (err) { /* se descargarán al abrir la app */ }
+    try {
+      const b = await (await fetch('biblioteca/indice.json', { cache: 'no-cache' })).json();
+      await cache.addAll(['biblioteca/indice.json', ...(b.capitulos || []).map((c) => 'biblioteca/' + encodeURIComponent(c.archivo))]);
+    } catch (err) { /* se descargará al abrir la Biblioteca */ }
     await self.skipWaiting();
   })());
 });

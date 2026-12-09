@@ -50,6 +50,15 @@ Hay dos itinerarios, cada uno con su color: **Quant** en azul acero y **Clima** 
 - **Recursos**: selector «Quant | Clima» (recuerda el último que usaste), un buscador que busca en los dos y la línea «Tema: …» para elegir el tema. Debajo, tus apuntes y enlaces ordenados por tipo.
 - **Perfil**: tu cuenta, los logros y las reglas de puntuación.
 
+## Qué puedes escribir en la teoría
+
+- **Gráficos:** una línea sola con `![pie de foto](quant/img/nombre.svg)`. Se ve a todo el ancho con el pie debajo; al tocarlo se abre a pantalla completa y se amplía con dos dedos. Guarda la imagen en `quant/img/` o `puente/img/`: la app la guarda en el móvil para verla sin conexión.
+- **Vídeos:** un enlace de YouTube en una lista o un párrafo, `- [Autor: título (idioma, duración)](https://www.youtube.com/watch?v=ID)`. Se ve como una tarjeta con la miniatura y se reproduce dentro al tocarla.
+- **Tablas:** líneas que empiezan y acaban por `|`, con la segunda línea `|---|---|`.
+- **Recuadros:** una línea que empieza por `> `, por ejemplo `> **En una frase:** …`.
+- **Subtítulos:** `### Título`. Con más de 4, arriba sale un índice plegable.
+- **Código:** entre ```` ```python ```` y ```` ``` ````, con botón «Copiar código».
+
 ## Repaso espaciado
 
 Lo que fallas vuelve a salir hasta que lo sepas. Entra en el repaso:

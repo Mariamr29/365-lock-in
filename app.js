@@ -598,6 +598,7 @@ function htmlPregunta(p, clave, r) {
 
   h += `<button class="boton-texto" data-accion="pista" aria-expanded="${ui.pista}">${ui.pista ? 'Ocultar la pista' : 'Ver la pista'}</button>`;
   if (ui.pista) h += `<div class="pista">${md(reto.pista)}</div>`;
+  h += botonClaude({ donde: clave });
 
   if (clave === 'b' && intentos > 0) {
     h += `<button class="boton ${acertada ? '' : 'secundario'}" data-accion="siguiente-b">${acertada ? 'Ir a la pregunta avanzada' : 'Pasar a la avanzada sin acertar'}</button>`;
@@ -679,6 +680,7 @@ function htmlReto() {
       }
     });
     cuerpo += '</div>';
+    cuerpo += botonClaude({ donde: 'c' });
     if (respondida) {
       cuerpo += c.opciones[resp]?.correcta
         ? `<p class="resultado ok">Correcto. Sumas +${PUNTOS.comprobacion}.</p>`
@@ -855,24 +857,26 @@ function htmlPreguntaNueva(p, q, i, r) {
       if (ui.pista) h += `<div class="pista">${md(p.pista)}</div>`;
     }
     if (q.n > 0) h += `<button class="boton secundario" data-accion="rendirse">Rendirme y ver la solución</button>`;
+    h += botonClaude({ donde: 'q', i });
   } else {
     h += q.ok
       ? `<p class="resultado ok">Correcta, en ${q.n} ${q.n === 1 ? 'intento' : 'intentos'}.</p>`
       : `<p class="resultado mal">No acertada. Respuesta correcta: ${htmlRespuestaCorrecta(p)}</p>`;
     h += `<div class="solucion"><h3>Solución paso a paso</h3>${md(p.solucion || 'Este reto no trae la solución escrita.')}</div>`;
+    h += botonClaude({ donde: 'q', i });
     h += `<button class="boton" data-accion="siguiente">${etiquetaSiguiente(i)}</button>`;
   }
   return h + htmlRazonamiento(r, false, cuandoSeCierra());
 }
 
-function htmlPreguntaHecha(p, q) {
+function htmlPreguntaHecha(p, q, i) {
   const resultado = q.ok
     ? `<p class="resultado ok">Correcta, en ${q.n} ${q.n === 1 ? 'intento' : 'intentos'}.</p>`
     : `<p class="resultado mal">No acertada. Respuesta correcta: ${htmlRespuestaCorrecta(p)}</p>`;
   return `${resultado}<details class="repaso"><summary>Ver el enunciado y la solución</summary>
       <div class="enunciado">${md(p.texto)}</div>
       <div class="solucion"><h3>Solución paso a paso</h3>${md(p.solucion || 'Este reto no trae la solución escrita.')}</div>
-    </details>`;
+    </details>${botonClaude({ donde: 'q', i })}`;
 }
 
 function htmlComprobacion(r) {
@@ -896,7 +900,7 @@ function htmlComprobacion(r) {
       : `<p class="resultado mal">No era esa, pero sumas +${PUNTOS.comprobacion} por responder.</p>`;
     if (c.explicacion) h += `<p class="explicacion">${inline(c.explicacion)}</p>`;
   }
-  return h;
+  return h + botonClaude({ donde: 'c' });
 }
 
 /* Flashcards: una tarjeta cada vez. Piensas la respuesta, le das la vuelta y dices si la sabías. */
@@ -910,7 +914,7 @@ function htmlFlashcards(r) {
       <details class="repaso"><summary>Ver todas las tarjetas</summary>
         <ul class="lista-fc">${F.map((c, k) => `<li class="${r.fc[k] === 'si' ? 'sabia' : 'no-sabia'}">
             <p class="fc-frente">${inline(c.frente)}</p><div class="fc-dorso">${md(c.dorso)}</div>
-            <p class="fc-marca">${r.fc[k] === 'si' ? 'La sabías' : 'No la sabías'}</p></li>`).join('')}</ul>
+            <p class="fc-marca">${r.fc[k] === 'si' ? 'La sabías' : 'No la sabías'}</p>${botonClaude({ donde: 'f', i: k })}</li>`).join('')}</ul>
       </details>`;
   }
   const c = F[i];
@@ -924,7 +928,8 @@ function htmlFlashcards(r) {
           <button class="boton" data-accion="fc-si">La sabía</button>
           <button class="boton secundario" data-accion="fc-no">No la sabía</button>
         </div>`
-      : '<button class="boton" data-accion="voltear">Ver la respuesta</button><p class="nota">Piensa la respuesta antes de darle la vuelta.</p>'}`;
+      : '<button class="boton" data-accion="voltear">Ver la respuesta</button><p class="nota">Piensa la respuesta antes de darle la vuelta.</p>'}
+    ${botonClaude({ donde: 'f', i })}`;
 }
 
 function marcarFlashcard(valor) {
@@ -941,6 +946,91 @@ function marcarFlashcard(valor) {
   persistir();
   render('paso-comprobacion');
 }
+
+/* ========= Pregunta a Claude =========
+   Abre claude.ai con la pregunta ya escrita: título del reto, tema, enunciado, tu respuesta y «Tengo una duda: ». */
+const ICONO_CLAUDE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/></svg>';
+
+function botonClaude(datosBoton) {
+  const attrs = Object.entries(datosBoton).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
+  return `<button type="button" class="preguntar-claude" data-accion="preguntar-claude" ${attrs}>${ICONO_CLAUDE}Pregunta a Claude</button>`;
+}
+
+function textoRespuesta(p, valor) {
+  if (valor === null || valor === undefined || String(valor).trim() === '') return '';
+  if (p.tipo === 'opciones') return p.opciones[Number(valor)]?.texto || '';
+  return `${String(valor).trim()}${p.unidad ? ' ' + p.unidad : ''}`;
+}
+
+function textoClaude(rt, it, partes) {
+  const tema = [ITINERARIOS[it]?.nombre, rt.tema ? temaLimpio(rt.tema) : ''].filter(Boolean).join(': ');
+  return [
+    `Reto: ${rt.titulo}`,
+    `Tema: ${tema}`,
+    '',
+    ...partes,
+    '',
+    'Tengo una duda: ',
+  ].join('\n');
+}
+
+function partesPregunta(p, titulo, valor, ok) {
+  const out = [`${titulo}:`, p.texto.trim()];
+  if (p.tipo === 'opciones') out.push('', 'Opciones:', ...p.opciones.map((o) => `- ${o.texto}`));
+  const r = textoRespuesta(p, valor);
+  if (r) out.push('', `Mi respuesta: ${r}${ok === true ? ' (correcta)' : ok === false ? ' (no era correcta)' : ''}`);
+  return out;
+}
+
+function partesFlashcard(c, vista, marca) {
+  const out = ['Flashcard:', c.frente];
+  if (vista) out.push('', `Respuesta de la tarjeta: ${c.dorso}`);
+  if (marca) out.push('', `Mi respuesta: ${marca === 'si' ? 'la sabía' : 'no la sabía'}`);
+  return out;
+}
+
+function valorMarcado(nombre) { return document.querySelector(`input[name="${nombre}"]:checked`)?.value; }
+
+function abrirClaude(b) {
+  const d = b.dataset;
+  let rt = reto, it = itReto, partes = null;
+  if (d.donde === 'rep') {
+    const e = datos.historial[d.id];
+    if (!e) return;
+    rt = retoDe(e.it, e.fecha); it = e.it;
+    if (!rt) return;
+    if (e.tipo === 'f') partes = partesFlashcard(rt.flashcards[e.i], ui.rVuelta || !!d.hecha, d.hecha ? (ui.rVisto?.ok ? 'si' : 'no') : null);
+    else {
+      const p = e.tipo === 'c' ? rt.comprobacion : rt.preguntas[e.i];
+      const visto = ui.rVisto?.id === d.id ? ui.rVisto : null;
+      const valor = visto ? visto.valor : p.tipo === 'numerica' ? $('resp-r')?.value : valorMarcado('op-r');
+      partes = partesPregunta(p, e.tipo === 'c' ? 'Pregunta de comprobación' : p.titulo, valor, visto ? visto.ok : undefined);
+    }
+  } else {
+    if (!rt) return;
+    const r = registro();
+    const i = Number(d.i);
+    if (d.donde === 'q') {
+      const p = rt.preguntas[i], q = r.q[i];
+      const valor = !q.fin && r.actual === i ? (p.tipo === 'numerica' ? $('resp-q')?.value : valorMarcado('op-q')) || q.ultima : q.ultima;
+      partes = partesPregunta(p, p.titulo, valor, q.fin ? q.ok : undefined);
+    } else if (d.donde === 'b' || d.donde === 'a') {
+      const p = d.donde === 'b' ? rt.basica : rt.avanzada;
+      const hecha = d.donde === 'b' ? r.acierto : r.aciertoA;
+      const valor = (p.tipo === 'numerica' ? $('resp-' + d.donde)?.value : valorMarcado('op-' + d.donde)) || r.ultima?.[d.donde];
+      partes = partesPregunta(p, d.donde === 'b' ? 'Pregunta básica' : 'Pregunta avanzada', valor, hecha ? true : undefined);
+    } else if (d.donde === 'c') {
+      const resp = r.comprobacion;
+      partes = partesPregunta(rt.comprobacion, 'Pregunta de comprobación', resp, resp === null || resp === undefined ? undefined : rt.comprobacion.opciones[resp]?.correcta === true);
+    } else if (d.donde === 'f') {
+      partes = partesFlashcard(rt.flashcards[i], ui.fcVuelta || !!r.fc[i], r.fc[i]);
+    }
+  }
+  if (!partes) return;
+  const url = 'https://claude.ai/new?q=' + encodeURIComponent(textoClaude(rt, it, partes));
+  window.open(url, '_blank', 'noopener');
+}
+acciones['preguntar-claude'] = (b) => abrirClaude(b);
 
 function htmlTituloReto() {
   if (enTarjeta) return '';
@@ -982,7 +1072,7 @@ function htmlRetoNuevo() {
     const q = r.q[i];
     const id = `paso-p${i}`;
     if (r.fase === 'preguntas' && r.actual === i) h += paso(id, esc(p.titulo), 'actual', htmlPreguntaNueva(p, q, i, r));
-    else if (q.fin) h += paso(id, esc(p.titulo), 'hecho', htmlPreguntaHecha(p, q));
+    else if (q.fin) h += paso(id, esc(p.titulo), 'hecho', htmlPreguntaHecha(p, q, i));
     else if (p.nivel === 'avanzada' && r.avanzado === false) h += paso(id, esc(p.titulo), 'pendiente', nota('No la hiciste: terminaste en el nivel básico.'));
     else h += paso(id, esc(p.titulo), 'pendiente', nota(p.nivel === 'avanzada' && i === nB ? 'Nivel avanzado: se abre al terminar las básicas.' : 'Se abre al terminar la anterior.'));
     if (i === nB - 1 && r.fase === 'eleccion') {

@@ -669,6 +669,18 @@ body.acento-quant, .it-quant { --pino: var(--acero); --hielo: var(--acero-hielo)
   background: linear-gradient(var(--acero) 50%, var(--verde) 50%);
 }
 
+/* Pregunta a Claude: discreto, en gris, alineado a la izquierda bajo la pregunta */
+.preguntar-claude {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; margin: 6px 0 0; padding: 6px 0;
+  background: none; border: 0; cursor: pointer;
+  font-family: var(--sans); font-size: 14px; color: var(--tinta-2);
+}
+.preguntar-claude svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.preguntar-claude:hover, .preguntar-claude:focus-visible { color: var(--pino); }
+.preguntar-claude + .boton { margin-top: 6px; }
+.lista-fc .preguntar-claude { min-height: 34px; margin-top: 2px; }
+
 /* Repaso espaciado */
 .it-repaso.tarjeta-it::before { background: var(--tinta-2); }
 .it-repaso .tc-it { color: var(--tinta-2); }

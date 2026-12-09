@@ -178,6 +178,7 @@ function htmlRepasoCuerpo(s) {
           : `<p class="resultado mal">No es correcta. Respuesta correcta: ${x ? htmlRespuestaCorrecta(x.p) : ''}</p>`}
         ${x?.solucion ? `<div class="solucion"><h3>Solución paso a paso</h3>${md(x.solucion)}</div>` : ''}
         <p class="nota">${ui.rVisto.ok ? (e.aprendido ? 'Aprendida: ya no vuelve a salir.' : `Vuelve ${cuandoVuelve(e).toLowerCase()}, dentro de ${textoEtapa(e.etapa)}.`) : 'Vuelve mañana.'}</p>
+        ${botonClaude({ donde: 'rep', id: e.id, hecha: '1' })}
         <button class="boton" data-accion="rep-siguiente">${quedan ? 'Siguiente' : 'Ver el resumen'}</button>
       </div>`;
   }
@@ -198,7 +199,8 @@ function htmlRepasoCuerpo(s) {
       </div>
       ${ui.rVuelta
         ? `<div class="fc-botones"><button class="boton" data-accion="rep-si">La sabía</button><button class="boton secundario" data-accion="rep-no">No la sabía</button></div>`
-        : '<button class="boton" data-accion="rep-voltear">Ver la respuesta</button><p class="nota">Piensa la respuesta antes de darle la vuelta.</p>'}`;
+        : '<button class="boton" data-accion="rep-voltear">Ver la respuesta</button><p class="nota">Piensa la respuesta antes de darle la vuelta.</p>'}
+      ${botonClaude({ donde: 'rep', id })}`;
   } else {
     const p = x.p;
     h += `<div class="enunciado">${md(p.texto)}</div><div class="respuesta">`;
@@ -213,7 +215,7 @@ function htmlRepasoCuerpo(s) {
           <label class="opcion"><input type="radio" name="op-r" value="${k}"><span>${inline(o.texto)}</span></label>`).join('')}
         </div><p class="nota">Un solo intento, sin pista.</p>`;
     }
-    h += `<button class="boton" data-accion="rep-comprobar">Comprobar</button>${htmlMensaje(ui.msg.r)}</div>`;
+    h += `<button class="boton" data-accion="rep-comprobar">Comprobar</button>${htmlMensaje(ui.msg.r)}</div>${botonClaude({ donde: 'rep', id })}`;
   }
   return h + '</div>';
 }
@@ -252,7 +254,7 @@ function comprobarRepaso() {
   }
   const ok = esCorrecta(x.p, valor);
   ui.msg.r = null;
-  ui.rVisto = { id, ok, etapa: e.etapa };
+  ui.rVisto = { id, ok, etapa: e.etapa, valor };
   ui.celebrar = true;
   responderRepaso(id, ok);
   render('tarjeta-repaso');

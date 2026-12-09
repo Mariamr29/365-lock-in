@@ -1,7 +1,7 @@
 /* Guarda la app en el móvil para que funcione sin conexión.
    Siempre intenta descargar la versión nueva; si no hay red (o tarda), usa la guardada.
    Si cambias el diseño o el código, sube el número de VERSION. */
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = '365-lock-in-' + VERSION;
 const ARCHIVOS = [
   './', 'index.html', 'estilos.css', 'config.js', 'nube.js', 'secciones.js', 'app.js', 'manifest.json',

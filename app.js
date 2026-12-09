@@ -141,13 +141,32 @@ function inline(s) {
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 }
 
+/* Un bloque de código (```python … ```): tal cual, con letra de ancho fijo y un botón para copiarlo. */
+function htmlCodigo(lineas, lenguaje) {
+  while (lineas.length && !lineas[lineas.length - 1].trim()) lineas.pop();
+  return `<div class="codigo">
+      <div class="codigo-barra"><span>${esc(lenguaje || 'Código')}</span><button type="button" class="copiar-codigo" data-accion="copiar-codigo">Copiar código</button></div>
+      <pre tabindex="0"><code>${esc(lineas.join('\n'))}</code></pre>
+    </div>`;
+}
+
 function md(texto) {
-  let html = '', parrafo = [], lista = null;
+  let html = '', parrafo = [], lista = null, codigo = null, lenguaje = '';
   const cerrarP = () => { if (parrafo.length) { html += `<p>${inline(parrafo.join(' '))}</p>`; parrafo = []; } };
   const cerrarL = () => { if (lista) { html += `</${lista}>`; lista = null; } };
   for (const linea of String(texto).split('\n')) {
     const t = linea.trim();
     let m;
+    if (codigo) {
+      if (/^(```|~~~)\s*$/.test(t)) { html += htmlCodigo(codigo, lenguaje); codigo = null; }
+      else codigo.push(linea.replace(/\r$/, ''));
+      continue;
+    }
+    if ((m = t.match(/^(?:```|~~~)\s*([\w+#.-]*)/))) {
+      cerrarP(); cerrarL();
+      codigo = []; lenguaje = m[1] ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : '';
+      continue;
+    }
     if (!t) { cerrarP(); cerrarL(); continue; }
     if ((m = t.match(/^#{1,6}\s+(.*)$/))) { cerrarP(); cerrarL(); html += `<h4>${inline(m[1])}</h4>`; continue; }
     if ((m = t.match(/^[-*]\s+(.*)$/)) || (m = t.match(/^\d+[.)]\s+(.*)$/))) {
@@ -161,7 +180,25 @@ function md(texto) {
     parrafo.push(t);
   }
   cerrarP(); cerrarL();
+  if (codigo) html += htmlCodigo(codigo, lenguaje);   // bloque sin cerrar: se muestra igual
   return html;
+}
+
+async function copiarCodigo(boton) {
+  const texto = boton.closest('.codigo')?.querySelector('code')?.textContent ?? '';
+  let ok = false;
+  try { await navigator.clipboard.writeText(texto); ok = true; } catch (e) {
+    // Navegadores sin portapapeles moderno: se copia con un cuadro de texto oculto.
+    const area = document.createElement('textarea');
+    area.value = texto; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+    document.body.appendChild(area); area.select();
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    area.remove();
+  }
+  boton.textContent = ok ? 'Copiado' : 'No se pudo copiar';
+  boton.classList.toggle('copiado', ok);
+  clearTimeout(boton._t);
+  boton._t = setTimeout(() => { boton.textContent = 'Copiar código'; boton.classList.remove('copiado'); }, 2000);
 }
 
 /* ========= Interpretar un reto ========= */
@@ -188,8 +225,10 @@ function parsearBloque(lineas) {
 
 function parsearReto(texto) {
   const secc = {}, nombres = {};
-  let n = null, tituloH1 = '';
+  let n = null, tituloH1 = '', enCodigo = false;
   for (const linea of texto.replace(/\r\n?/g, '\n').split('\n')) {
+    if (/^\s*(```|~~~)/.test(linea)) enCodigo = !enCodigo;
+    if (enCodigo || /^\s*(```|~~~)/.test(linea)) { if (n !== null) secc[n].push(linea); continue; }
     const m = linea.match(/^##\s+(\d)\s*[.):-]?\s*(.*)$/);
     if (m) { n = Number(m[1]); secc[n] = []; nombres[n] = m[2].trim(); continue; }
     if (n === null) { const h = linea.match(/^#\s+(.*)$/); if (h) tituloH1 = h[1].trim(); continue; }
@@ -980,6 +1019,7 @@ Object.assign(acciones, {
     persistir(); render('paso-p0');
   },
   'comprobar-q': () => comprobarNueva(),
+  'copiar-codigo': (b) => { copiarCodigo(b); },
   'voltear': () => { ui.fcVuelta = true; render(); },
   'fc-si': () => marcarFlashcard('si'),
   'fc-no': () => marcarFlashcard('no'),

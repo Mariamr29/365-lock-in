@@ -419,22 +419,47 @@ function htmlRecurso(r) {
       ${r.descripcion ? `<p class="recurso-desc">${inline(r.descripcion)}</p>` : ''}`;
 }
 
+/* La teoría de los retos de Quant de un tema que ya han llegado a su fecha (sin los exámenes), en orden. */
+function esExamen(e, rt) { return /examen/.test(sinAcentos(e.archivo)) || /examen/.test(sinAcentos(rt?.tema || '')); }
+function capitulosDeTema(it, temaId) {
+  if (it !== 'quant') return [];
+  const hoy = hoyISO();
+  return indice
+    .filter((e) => e.it === 'quant' && e.fecha <= hoy)
+    .map((e) => ({ e, rt: retosCache[claveArchivo(e)] }))
+    .filter(({ e, rt }) => rt && rt.formato === 2 && rt.teoria?.trim() && !esExamen(e, rt) && temaRecursoDe(rt, 'quant')?.id === temaId)
+    .map(({ e, rt }) => ({ fecha: e.fecha, titulo: rt.titulo, teoria: rt.teoria }));
+}
+
+function htmlCapitulos(caps) {
+  if (!caps.length) return '';
+  return `<p class="etiqueta-retos">Teoría de tus retos</p><div class="capitulos-teoria">${caps.map((c) => `
+      <details class="capitulo-teoria">
+        <summary><span class="cap-titulo">${inline(c.titulo)}</span><span class="cap-fecha">${esc(fechaCorta(c.fecha))}</span></summary>
+        <div class="cap-cuerpo">${md(c.teoria)}</div>
+      </details>`).join('')}</div>`;
+}
+
 function htmlCategorias(it, tema) {
   const datosTema = temasRecursos[`${it}/${tema.id}`];
+  const caps = capitulosDeTema(it, tema.id);
   let abierta = false;
   return '<div class="categorias">' + CATEGORIAS.map((c) => {
     const d = datosTema?.[c.id] || { apuntes: '', recursos: [] };
     const n = d.recursos.length;
-    const vacia = !n && !d.apuntes;
+    const nc = c.id === 'teoria' ? caps.length : 0;
+    const vacia = !n && !d.apuntes && !nc;
     const meta = vacia ? 'Vacío'
-      : [d.apuntes ? 'Tus apuntes' : '', n ? `${n} ${n === 1 ? 'recurso' : 'recursos'}` : ''].filter(Boolean).join(' y ');
+      : [d.apuntes ? 'Tus apuntes' : '', nc ? `${nc} ${nc === 1 ? 'capítulo' : 'capítulos'}` : '', n ? `${n} ${n === 1 ? 'recurso' : 'recursos'}` : '']
+        .filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1');
     const abrir = !vacia && !abierta;
     if (abrir) abierta = true;
     return `<details class="categoria ${vacia ? 'vacia' : ''}" ${abrir ? 'open' : ''}>
         <summary><span class="cat-nombre">${c.nombre}</span><span class="cat-meta">${meta}</span></summary>
         <div class="cat-cuerpo">
           ${d.apuntes ? `<div class="apuntes">${md(d.apuntes)}</div>` : ''}
-          ${n ? `<ul class="lista-recursos ${d.apuntes ? 'con-apuntes' : ''}">${d.recursos.map((r) => `<li class="recurso">${htmlRecurso(r)}</li>`).join('')}</ul>` : ''}
+          ${nc ? htmlCapitulos(caps) : ''}
+          ${n ? `<ul class="lista-recursos ${d.apuntes || nc ? 'con-apuntes' : ''}">${d.recursos.map((r) => `<li class="recurso">${htmlRecurso(r)}</li>`).join('')}</ul>` : ''}
           ${vacia ? `<p class="nota">Aún no hay recursos. Añádelos en <code>recursos/${it}/${esc(tema.archivo)}</code>, en el apartado «## ${c.nombre}».</p>` : ''}
         </div>
       </details>`;
@@ -449,6 +474,9 @@ function buscarRecursos(q) {
   for (const it of IT_RECURSOS) {
     for (const tema of recursos.its[it] || []) {
       if (encaja(tema.titulo)) out.push({ tipo: 'tema', it, tema });
+      for (const cap of capitulosDeTema(it, tema.id)) {
+        if (encaja(cap.titulo + ' ' + cap.teoria)) out.push({ tipo: 'capitulo', it, tema, cat: CATEGORIAS[0], cap, texto: cap.teoria });
+      }
       const d = temasRecursos[`${it}/${tema.id}`];
       if (!d) continue;
       for (const c of CATEGORIAS) {
@@ -478,6 +506,7 @@ function htmlResultados(q) {
     const donde = `<span class="res-donde"><span class="res-it">${ITINERARIOS[x.it].nombre}</span>${esc(x.tema.titulo)}${x.cat ? `, ${esc(x.cat.nombre)}` : ''}</span>`;
     const enlaceTema = `#recursos/${x.it}/${encodeURIComponent(x.tema.id)}`;
     if (x.tipo === 'tema') return `<li class="resultado-busqueda it-${x.it}">${donde}<a class="recurso-titulo" href="${enlaceTema}">Abrir el tema ${esc(x.tema.titulo)}</a></li>`;
+    if (x.tipo === 'capitulo') return `<li class="resultado-busqueda it-${x.it}">${donde}<a class="recurso-titulo" href="${enlaceTema}">${inline(x.cap.titulo)}</a><p class="recurso-desc">${esc(extracto(x.texto, terminos))}</p></li>`;
     if (x.tipo === 'apuntes') return `<li class="resultado-busqueda it-${x.it}">${donde}<a class="recurso-titulo" href="${enlaceTema}">Tus apuntes</a><p class="recurso-desc">${esc(extracto(x.texto, terminos))}</p></li>`;
     return `<li class="resultado-busqueda it-${x.it}">${donde}${htmlRecurso(x.r)}</li>`;
   }).join('');

@@ -549,6 +549,47 @@ a.recurso-titulo { color: var(--pino); }
 .recurso-desc { margin: 4px 0 0; font-size: 16px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .categoria summary::before { transition: none; } }
 
+/* Bloques de código: tal cual, con desplazamiento lateral y botón de copiar */
+.codigo { max-width: 100%; margin: 14px 0 18px; border: 1px solid var(--linea); border-radius: 8px; background: #EEF1F0; overflow: hidden; }
+.codigo code { background: none; padding: 0; border-radius: 0; font-size: inherit; }
+.codigo-barra {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--linea);
+  font-family: var(--sans); font-size: 12px; color: var(--tinta-2);
+}
+.copiar-codigo {
+  min-height: 36px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; cursor: pointer;
+  font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--pino);
+}
+.copiar-codigo.copiado { color: var(--tinta-2); }
+.codigo pre {
+  margin: 0; padding: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 13px; line-height: 1.5; tab-size: 4; white-space: pre; color: var(--tinta);
+}
+.codigo pre:focus-visible { outline-offset: -2px; }
+@media (prefers-color-scheme: dark) { .codigo { background: #111B20; } }
+
+/* Recursos de Quant: la teoría de cada reto, como capítulo plegable */
+.capitulos-teoria { margin: 0 0 8px; }
+.capitulo-teoria { border-top: 1px solid var(--linea); }
+.capitulo-teoria:last-child { border-bottom: 1px solid var(--linea); }
+.capitulo-teoria summary {
+  display: flex; align-items: baseline; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none;
+}
+.capitulo-teoria summary::-webkit-details-marker { display: none; }
+.capitulo-teoria summary::before {
+  content: ""; flex: none; align-self: center; width: 6px; height: 6px;
+  border-right: 2px solid var(--pino); border-bottom: 2px solid var(--pino); transform: rotate(-45deg); transition: transform .15s;
+}
+.capitulo-teoria[open] summary::before { transform: rotate(45deg); }
+.cap-titulo { flex: 1; font-family: var(--serif); font-weight: 600; font-size: 17px; line-height: 1.3; }
+.cap-fecha { flex: none; font-family: var(--sans); font-size: 12px; color: var(--tinta-2); }
+.cap-cuerpo { padding: 0 0 14px; }
+.cap-cuerpo p { margin: 0 0 12px; }
+.etiqueta-retos { margin: 6px 0 0; font-family: var(--sans); font-size: 13px; color: var(--tinta-2); }
+@media (prefers-reduced-motion: reduce) { .capitulo-teoria summary::before { transition: none; } }
+
 /* ========= Itinerarios: Quant (azul acero) y Clima (verde pino) ========= */
 body.acento-quant, .it-quant { --pino: var(--acero); --hielo: var(--acero-hielo); }
 .it-clima { --pino: var(--verde); --hielo: var(--verde-hielo); }
@@ -567,7 +608,7 @@ body.acento-quant, .it-quant { --pino: var(--acero); --hielo: var(--acero-hielo)
 @media (prefers-color-scheme: dark) { .opcion-it[aria-pressed="true"] { color: #10201B; } }
 
 /* Hoy: una tarjeta por itinerario. El canto izquierdo lleva su color; el del puente, los dos. */
-.tarjetas-hoy { display: grid; gap: 12px; margin-top: 4px; }
+.tarjetas-hoy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 4px; }
 .tarjeta-it {
   position: relative; overflow: clip;
   background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio);

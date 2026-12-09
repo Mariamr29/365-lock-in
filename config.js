@@ -3,6 +3,6 @@
    Estos dos datos son públicos por diseño: no pasa nada porque estén aquí.
    NUNCA pongas aquí la clave "secret" ni la "service_role". */
 window.CONFIG_365 = {
-  supabaseUrl: '',     // ejemplo: 'https://abcdefghijk.supabase.co'
-  supabaseClave: '',   // la clave "publishable" (empieza por sb_publishable_) o la "anon"
+  supabaseUrl: 'https://vikbisfqqjclfhmxfpcd.supabase.co',     // ejemplo: 'https://abcdefghijk.supabase.co'
+  supabaseClave: 'sb_publishable_0ZgOYxJ36ZOTPh_9Pgq6Og_qSqQIyR0',   // la clave "publishable" (empieza por sb_publishable_) o la "anon"
 };

@@ -167,11 +167,55 @@ function htmlCodigo(lineas, lenguaje) {
     </div>`;
 }
 
+/* Una imagen sola en su línea: a todo el ancho, con el texto como pie. Al tocarla se amplía. */
+function htmlImagen(alt, ruta) {
+  const src = esc(ruta.trim());
+  return `<figure class="figura">
+      <button type="button" class="figura-boton" data-accion="ampliar-imagen" data-src="${src}" data-alt="${esc(alt)}" aria-label="Ampliar la imagen">
+        <img src="${src}" alt="${esc(alt)}" loading="lazy" decoding="async">
+      </button>
+      ${alt ? `<figcaption>${inline(alt)}</figcaption>` : ''}
+    </figure>`;
+}
+
+/* Vídeos de YouTube: solo la miniatura hasta que se toca; entonces se carga el reproductor. */
+const RE_YOUTUBE = /\[([^\]]+)\]\((https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?[^)\s]*v=|youtu\.be\/)([\w-]{11})[^)\s]*)\)/;
+function htmlVideo(t) {
+  const m = t.match(RE_YOUTUBE);
+  const id = m[3];
+  const resto = t.replace(m[0], '').trim().replace(/^[-–:·,]\s*/, '');
+  return `<div class="video">
+      <button type="button" class="video-boton" data-accion="ver-video" data-id="${id}" aria-label="Reproducir: ${esc(m[1])}">
+        <img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" decoding="async">
+        <span class="video-play" aria-hidden="true"></span>
+      </button>
+      <p class="video-texto">${inline(m[1])}${resto ? ' ' + inline(resto) : ''} <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">Abrir en YouTube</a></p>
+    </div>`;
+}
+
+/* Tablas: | a | b | con la segunda línea |---|---|. */
+function celdas(fila) { return fila.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim()); }
+function htmlTabla(filas) {
+  const [cab, , ...cuerpo] = filas.map(celdas);
+  return `<div class="tabla" tabindex="0"><table>
+      <thead><tr>${cab.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>
+      <tbody>${cuerpo.map((f) => `<tr>${cab.map((_, i) => `<td>${inline(f[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+let mdCuenta = 0;   // para que los subtítulos tengan un id distinto en cada texto de la página
 function md(texto) {
-  let html = '', parrafo = [], lista = null, codigo = null, lenguaje = '';
+  const lineas = String(texto).split('\n');
+  const n = ++mdCuenta;
+  let html = '', parrafo = [], lista = null, codigo = null, lenguaje = '', cita = null;
+  const subtitulos = [];
   const cerrarP = () => { if (parrafo.length) { html += `<p>${inline(parrafo.join(' '))}</p>`; parrafo = []; } };
   const cerrarL = () => { if (lista) { html += `</${lista}>`; lista = null; } };
-  for (const linea of String(texto).split('\n')) {
+  const cerrarC = () => { if (cita) { html += `<div class="recuadro">${md(cita.join('\n'))}</div>`; cita = null; } };
+  const cerrar = () => { cerrarP(); cerrarL(); cerrarC(); };
+  const esFila = (l) => /^\|.*\|$/.test((l ?? '').trim());
+  for (let k = 0; k < lineas.length; k++) {
+    const linea = lineas[k];
     const t = linea.trim();
     let m;
     if (codigo) {
@@ -180,25 +224,112 @@ function md(texto) {
       continue;
     }
     if ((m = t.match(/^(?:```|~~~)\s*([\w+#.-]*)/))) {
-      cerrarP(); cerrarL();
+      cerrar();
       codigo = []; lenguaje = m[1] ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : '';
       continue;
     }
+    if ((m = t.match(/^>\s?(.*)$/))) { cerrarP(); cerrarL(); (cita ||= []).push(m[1]); continue; }
+    cerrarC();
     if (!t) { cerrarP(); cerrarL(); continue; }
+    if (esFila(t) && /^\|?\s*:?-{2,}/.test((lineas[k + 1] ?? '').trim()) && esFila(lineas[k + 1])) {
+      cerrarP(); cerrarL();
+      const filas = [];
+      while (k < lineas.length && esFila(lineas[k])) filas.push(lineas[k++]);
+      k--;
+      html += htmlTabla(filas);
+      continue;
+    }
+    if ((m = t.match(/^!\[(.*?)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/))) { cerrarP(); cerrarL(); html += htmlImagen(m[1], m[2]); continue; }
+    if ((m = t.match(/^###\s+(.*)$/))) {
+      cerrarP(); cerrarL();
+      const id = `st-${n}-${subtitulos.length}`;
+      subtitulos.push({ id, texto: m[1] });
+      html += `<h3 class="subtitulo-md" id="${id}">${inline(m[1])}</h3>`;
+      continue;
+    }
     if ((m = t.match(/^#{1,6}\s+(.*)$/))) { cerrarP(); cerrarL(); html += `<h4>${inline(m[1])}</h4>`; continue; }
     if ((m = t.match(/^[-*]\s+(.*)$/)) || (m = t.match(/^\d+[.)]\s+(.*)$/))) {
-      const tipo = /^\d/.test(t) ? 'ol' : 'ul';
       cerrarP();
+      if (RE_YOUTUBE.test(m[1])) { cerrarL(); html += htmlVideo(m[1]); continue; }
+      const tipo = /^\d/.test(t) ? 'ol' : 'ul';
       if (lista !== tipo) { cerrarL(); html += `<${tipo}>`; lista = tipo; }
       html += `<li>${inline(m[1])}</li>`;
       continue;
     }
     cerrarL();
+    if (RE_YOUTUBE.test(t)) { cerrarP(); html += htmlVideo(t); continue; }
     parrafo.push(t);
   }
-  cerrarP(); cerrarL();
+  cerrar();
   if (codigo) html += htmlCodigo(codigo, lenguaje);   // bloque sin cerrar: se muestra igual
+  if (subtitulos.length > 4) {
+    html = `<nav class="indice-md" aria-label="En esta teoría"><p>En esta teoría</p><ol>${subtitulos
+      .map((s) => `<li><a href="#${s.id}" data-accion="ir-subtitulo" data-id="${s.id}">${inline(s.texto)}</a></li>`).join('')}</ol></nav>` + html;
+  }
   return html;
+}
+
+/* ---- Imagen a pantalla completa, con zoom de dos dedos ---- */
+function ampliarImagen(b) {
+  cerrarVisor();
+  const visor = document.createElement('div');
+  visor.className = 'visor';
+  visor.setAttribute('role', 'dialog');
+  visor.setAttribute('aria-modal', 'true');
+  visor.setAttribute('aria-label', 'Imagen ampliada');
+  visor.innerHTML = `<button type="button" class="visor-cerrar" aria-label="Cerrar">×</button>
+    <img src="${esc(b.dataset.src)}" alt="${esc(b.dataset.alt || '')}" draggable="false">`;
+  document.body.appendChild(visor);
+  document.body.classList.add('con-visor');
+  const img = visor.querySelector('img');
+  let escala = 1, x = 0, y = 0;
+  const dedos = new Map();
+  let inicio = null;
+  const aplicar = () => { img.style.transform = `translate(${x}px, ${y}px) scale(${escala})`; };
+  const distancia = () => { const [a, c] = [...dedos.values()]; return Math.hypot(a.x - c.x, a.y - c.y); };
+  img.addEventListener('pointerdown', (e) => {
+    img.setPointerCapture(e.pointerId);
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    inicio = { escala, x, y, d: dedos.size === 2 ? distancia() : 0, px: e.clientX, py: e.clientY };
+  });
+  img.addEventListener('pointermove', (e) => {
+    if (!dedos.has(e.pointerId) || !inicio) return;
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (dedos.size === 2 && inicio.d) escala = Math.min(5, Math.max(1, inicio.escala * distancia() / inicio.d));
+    else if (dedos.size === 1 && escala > 1) { x = inicio.x + e.clientX - inicio.px; y = inicio.y + e.clientY - inicio.py; }
+    if (escala === 1) { x = 0; y = 0; }
+    aplicar();
+  });
+  const soltar = (e) => {
+    dedos.delete(e.pointerId);
+    const resto = [...dedos.values()][0];
+    inicio = resto ? { escala, x, y, d: 0, px: resto.x, py: resto.y } : null;
+  };
+  img.addEventListener('pointerup', soltar);
+  img.addEventListener('pointercancel', soltar);
+  // Doble toque: ampliar o volver al tamaño normal.
+  img.addEventListener('dblclick', () => { escala = escala > 1 ? 1 : 2.5; x = 0; y = 0; aplicar(); });
+  img.addEventListener('wheel', (e) => { e.preventDefault(); escala = Math.min(5, Math.max(1, escala * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); if (escala === 1) { x = 0; y = 0; } aplicar(); }, { passive: false });
+  visor.addEventListener('click', (e) => { if (e.target !== img) cerrarVisor(); });
+  visor.querySelector('.visor-cerrar').focus();
+}
+function cerrarVisor() {
+  document.querySelector('.visor')?.remove();
+  document.body.classList.remove('con-visor');
+}
+
+function verVideo(b) {
+  const id = b.dataset.id;
+  if (!/^[\w-]{11}$/.test(id)) return;
+  const marco = document.createElement('div');
+  marco.className = 'video-marco';
+  marco.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Vídeo de YouTube"
+    allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  b.replaceWith(marco);
+}
+
+function irSubtitulo(a) {
+  document.getElementById(a.dataset.id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
 async function copiarCodigo(boton) {
@@ -1139,6 +1270,9 @@ Object.assign(acciones, {
   },
   'comprobar-q': () => comprobarNueva(),
   'copiar-codigo': (b) => { copiarCodigo(b); },
+  'ampliar-imagen': (b) => { ampliarImagen(b); },
+  'ver-video': (b) => { verVideo(b); },
+  'ir-subtitulo': (a) => { irSubtitulo(a); },
   'voltear': () => { ui.fcVuelta = true; render(); },
   'fc-si': () => marcarFlashcard('si'),
   'fc-no': () => marcarFlashcard('no'),
@@ -1340,6 +1474,7 @@ async function iniciar() {
     if (b && acciones[b.dataset.accion]) { e.preventDefault(); acciones[b.dataset.accion](b); }
   });
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') cerrarVisor();
     if (e.key === 'Enter' && e.target.id?.startsWith('resp-')) { e.preventDefault(); comprobar(e.target.id.slice(5)); }
   });
   document.addEventListener('input', (e) => {

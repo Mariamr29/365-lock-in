@@ -12,9 +12,18 @@ Tiempo: unos 20 min
 - El **browniano geométrico** y **Monte Carlo** (tema 1): sorteamos 100.000 precios posibles del EUA dentro de un año con la fórmula S_T = S_0·e^((μ − σ²/2)·T + σ·√T·Z).
 - La **call** (tema 2): una call sobre el EUA con strike 90 € da derecho a comprar a 90 €. Si la cementera compra 30.000 calls, el precio que paga nunca pasa de 90 €, más la prima. Es un seguro: un techo de precio.
 
+![30 caminos posibles del precio del EUA durante un año, con una volatilidad del 40 %. La línea azul marca el strike de la call, 90 €.](puente/img/p1-caminos-eua.svg)
+
 **Qué hace el código.** Simula los 100.000 escenarios, calcula en cada uno lo que le cuesta cumplir a la cementera sin cobertura y con calls, y los compara con tres cifras: el coste medio, el **percentil 95** (el coste que solo se supera en el 5 % de los peores escenarios, una idea muy parecida al VaR) y el coste máximo. Al final dibuja los dos histogramas.
 
+Así quedan los resultados cuando ejecutas el código. La parte verde de la derecha son los años caros sin cobertura; con calls, todo lo que pasaría de 3 millones se queda clavado en ese techo:
+
+![Histograma del coste de cumplir con y sin cobertura: sin cobertura la cola llega a más de 8 millones; con calls, el coste nunca pasa de 3 millones.](puente/img/p1-coste-con-sin-cobertura.svg)
+
 **En el mercado de verdad.** Las opciones sobre el EUA existen y cotizan en ICE Endex, sobre el futuro de diciembre. Las usan eléctricas, industrias y aerolíneas. Muchas empresas en lugar de calls usan futuros (fijan el precio, sin prima, pero pierden si el precio baja) o un **collar**: compran una call y venden una put para que la prima salga casi gratis, a cambio de renunciar a beneficiarse si el precio cae mucho. La prima de 10 € que usamos hoy no es inventada del todo: es más o menos lo que daría Black-Scholes con estos datos, y eso lo calcularás tú en el puente del domingo que viene.
+
+**Para ver antes de empezar (opcional)**
+- [Patrick Boyle: What is the Monte Carlo method? (en inglés, 10 min)](https://www.youtube.com/watch?v=luSEdT2HBI4)
 
 **Cómo ejecutarlo (sin instalar nada)**
 1. Entra en [Google Colab](https://colab.research.google.com) con tu cuenta de Google.

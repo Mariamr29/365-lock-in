@@ -725,3 +725,79 @@ body.acento-quant, .it-quant { --pino: var(--acero); --hielo: var(--acero-hielo)
 .reglas li { margin-bottom: 4px; }
 .seccion a.boton { text-align: center; text-decoration: none; }
 .cuenta { border-top: 1px solid var(--linea); padding: 10px 0 0; font-family: var(--sans); font-size: 14px; }
+
+/* ========= Teoría enriquecida: imágenes, vídeos, tablas, recuadros y subtítulos ========= */
+.figura { margin: 18px 0 20px; }
+.figura-boton {
+  display: block; width: 100%; padding: 0; border: 1px solid var(--linea); border-radius: 8px;
+  background: #FFFFFF; cursor: zoom-in; overflow: hidden;
+}
+.figura-boton img { display: block; width: 100%; height: auto; }
+.figura figcaption {
+  margin-top: 8px; font-family: var(--sans); font-size: 13px; line-height: 1.45; color: var(--tinta-2);
+}
+
+.visor {
+  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 16, 20, .92); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  overflow: hidden;
+}
+.visor img {
+  max-width: 100%; max-height: 100%; background: #FFFFFF; touch-action: none; user-select: none;
+  transform-origin: center center; will-change: transform;
+}
+.visor-cerrar {
+  position: absolute; top: calc(env(safe-area-inset-top) + 10px); right: 10px; z-index: 1;
+  width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer;
+  background: rgba(255, 255, 255, .16); color: #FFFFFF; font-size: 28px; line-height: 44px;
+}
+body.con-visor { overflow: hidden; }
+
+.video { margin: 14px 0 18px; }
+.video-boton {
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0;
+  border-radius: 8px; overflow: hidden; background: #0E1417; cursor: pointer;
+}
+.video-boton img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.video-play {
+  position: absolute; left: 50%; top: 50%; width: 64px; height: 44px; transform: translate(-50%, -50%);
+  border-radius: 12px; background: rgba(23, 35, 43, .85); transition: background-color .15s;
+}
+.video-play::after {
+  content: ''; position: absolute; left: 26px; top: 13px;
+  border-style: solid; border-width: 9px 0 9px 15px; border-color: transparent transparent transparent #FFFFFF;
+}
+.video-boton:hover .video-play, .video-boton:focus-visible .video-play { background: var(--pino); }
+.video-marco { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; }
+.video-marco iframe { width: 100%; height: 100%; border: 0; display: block; }
+.video-texto { margin: 8px 0 0; font-family: var(--sans); font-size: 14px; line-height: 1.45; color: var(--tinta); }
+.video-texto a { white-space: nowrap; font-size: 13px; color: var(--tinta-2); }
+
+.tabla { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 14px 0 18px; }
+.tabla table { border-collapse: collapse; min-width: 100%; font-family: var(--sans); font-size: 14px; line-height: 1.4; }
+.tabla th, .tabla td { padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linea); }
+.tabla th { font-weight: 600; border-bottom-color: var(--tinta-2); white-space: nowrap; }
+.tabla td { min-width: 6.5em; }
+.tabla tr > :first-child { padding-left: 0; }
+.tabla:focus-visible { outline-offset: 2px; }
+
+.recuadro {
+  margin: 14px 0 18px; padding: 12px 14px; border-left: 4px solid var(--pino);
+  border-radius: 0 8px 8px 0; background: var(--hielo);
+}
+.recuadro > :first-child { margin-top: 0; }
+.recuadro > :last-child { margin-bottom: 0; }
+
+.subtitulo-md {
+  margin: 30px 0 8px; font-family: var(--sans); font-size: 17px; font-weight: 600; line-height: 1.35;
+  color: var(--tinta); scroll-margin-top: 16px;
+}
+.indice-md {
+  margin: 4px 0 18px; padding: 10px 14px; border: 1px solid var(--linea); border-radius: 8px;
+  font-family: var(--sans); font-size: 14px;
+}
+.indice-md p { margin: 0 0 4px; font-weight: 600; color: var(--tinta-2); }
+.indice-md ol { margin: 0; padding: 0; list-style: none; }
+.indice-md li { margin: 0; }
+.indice-md a { display: block; padding: 6px 0; color: var(--pino); text-decoration: none; }
+.indice-md a:hover { text-decoration: underline; }

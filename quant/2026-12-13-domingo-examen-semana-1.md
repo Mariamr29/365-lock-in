@@ -1,4 +1,4 @@
-# Examen Quant · Sábado 12 de diciembre de 2026
+# Examen Quant · Domingo 13 de diciembre de 2026
 
 ## 1. Título y tema
 Título: Examen de la semana 1
@@ -8,11 +8,24 @@ Tiempo: 15-20 min
 ## 2. Teoría
 Diez preguntas sobre los temas de esta semana. Primero cinco básicas y después cinco avanzadas. Hazlo como un examen: intenta cada pregunta sin mirar la pista ni los apuntes, y apunta cuántas aciertas a la primera. Ten a mano una calculadora; para la normal no hace falta.
 
-Repasa antes, si quieres:
+### Chuleta de la semana
+Antes de empezar, repasa estas tres ideas con sus gráficos. Si alguna no te suena, vuelve a la teoría del tema en Recursos.
 
-- Tema 1, miércoles: el precio como proceso aleatorio (Markov, Wiener, lognormal y Monte Carlo).
-- Tema 2, jueves: forwards, calls y puts, moneyness, paridad put-call y estrategias.
-- Tema 3, viernes: réplica del forward, arbitraje y valoración neutral al riesgo.
+**Tema 1 · El precio como proceso aleatorio.** Browniano geométrico: dS/S = μ·dt + σ·dW. El precio es lognormal, la incertidumbre crece con √T y la mediana queda por debajo de la media por el −σ²/2.
+
+![Recordatorio: la incertidumbre crece con la raíz del tiempo.](quant/img/v1-raiz-del-tiempo.svg)
+
+**Tema 2 · Forwards, calls y puts.** Forward: S_T − K (lineal). Call: max(S_T − K, 0). Put: max(K − S_T, 0). Beneficio = pago − prima. Paridad: C − P = S₀ − K·e^(−rT).
+
+![Recordatorio: pagos de forward, call y put.](quant/img/v2-pagos.svg)
+
+**Tema 3 · Réplica y neutralidad al riesgo.** F = S₀·e^(rT). Arbitraje: coste cero, nunca pierde, a veces gana. Precio = e^(−rT)·E_Q[pago], con q = (S₀ − S_baja)/(S_sube − S_baja) si r = 0.
+
+![Recordatorio: el árbol binomial de un paso.](quant/img/v3-arbol.svg)
+
+### Para repasar en vídeo (opcional)
+- [Khan Academy: Put-call parity (en inglés, 4 min)](https://www.youtube.com/watch?v=m4mrd7sHCPM)
+- [Patrick Boyle: Pricing options using the binomial tree (en inglés, 10 min)](https://www.youtube.com/watch?v=-m5jabeJJBs)
 
 ## 3. Preguntas
 

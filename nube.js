@@ -111,12 +111,17 @@ const Nube = (() => {
   /* ---- Progreso ---- */
   const ORDEN_PASO = { basica: 0, avanzada: 1, solucion: 2 };
 
+  /* La antigua pausa «Nivel básico terminado» equivale a estar ya en la primera avanzada:
+     si no, la copia de la nube con esa pausa ganaba y deshacía el paso al avanzado. */
+  const sinPausa = (r) => (r?.fase === 'eleccion' ? { ...r, fase: 'preguntas', actual: (r.actual || 0) + 1, avanzado: true } : r);
+
   function fusionarRegistro(a, b) {
+    a = sinPausa(a); b = sinPausa(b);
     if (!a) return b;
     if (!b) return a;
     const elegir = (x, y) => (x === null || x === undefined ? y : x);
     // Formato nuevo: manda el registro que va más avanzado; cada pregunta suma lo de ambos.
-    const FASE = { teoria: 0, preguntas: 1, eleccion: 2, comprobacion: 3 };
+    const FASE = { teoria: 0, preguntas: 1, comprobacion: 3 };
     const avance = (r) => (FASE[r.fase] || 0) * 1000 + (r.actual || 0) * 10 + (r.q || []).filter((q) => q?.fin).length + (r.fc || []).filter(Boolean).length;
     const base = avance(a) >= avance(b) ? a : b;
     const otro = base === a ? b : a;

@@ -357,7 +357,6 @@ label.opcion:has(input:checked) { border-color: var(--pino); background: var(--h
 
 /* Textos que en el archivo empiezan en minúscula tras «Pista:» o «Explicación:» */
 .pista > p:first-child::first-letter, .explicacion::first-letter { text-transform: uppercase; }
-#paso-eleccion .boton.secundario { margin-top: 10px; }
 
 /* ========= Barra de navegación ========= */
 body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
@@ -671,7 +670,7 @@ body.acento-quant, .it-quant { --pino: var(--acero); --hielo: var(--acero-hielo)
 
 /* Pregunta a Claude: discreto, en gris, alineado a la izquierda bajo la pregunta */
 .preguntar-claude {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: flex; width: fit-content; align-items: center; gap: 6px;
   min-height: 40px; margin: 6px 0 0; padding: 6px 0;
   background: none; border: 0; cursor: pointer;
   font-family: var(--sans); font-size: 14px; color: var(--tinta-2);

@@ -94,8 +94,24 @@ function registro() {
   if (reto?.formato === 2) {
     while (r.q.length < reto.preguntas.length) r.q.push({ n: 0, ok: false, fin: false, ultima: '' });
     if (reto.flashcards) while (r.fc.length < reto.flashcards.length) r.fc.push(null);
+    pasarAlAvanzado(r);
   }
   return r;
+}
+
+/* Después del básico siempre se sigue con el avanzado. Los progresos guardados con la
+   antigua elección («Nivel básico terminado» o «Terminar aquí» sin acabar el reto) se
+   llevan a la primera pregunta avanzada sin perder lo ya hecho. */
+function pasarAlAvanzado(r) {
+  const nB = reto.nBasicas, total = reto.preguntas.length;
+  if (total <= nB) return;
+  const sinAcabar = r.comprobacion === null || r.comprobacion === undefined;
+  if (r.fase === 'eleccion' || (r.avanzado === false && r.fase === 'comprobacion' && sinAcabar)) {
+    const pendiente = r.q.findIndex((q, i) => i >= nB && !q.fin);
+    r.avanzado = true;
+    if (pendiente === -1) r.fase = 'comprobacion';
+    else { r.fase = 'preguntas'; r.actual = pendiente; }
+  }
 }
 
 /* Solo lectura: el progreso guardado de un itinerario en una fecha. */
@@ -830,7 +846,7 @@ function cuandoSeCierra() { return reto.flashcards ? 'Se cierra al pasar a las f
 
 function etiquetaSiguiente(i) {
   const nB = reto.nBasicas, total = reto.preguntas.length;
-  if (i === nB - 1) return total > nB ? 'Terminar el nivel básico' : irAlFinal();
+  if (i === nB - 1) return total > nB ? 'Seguir con el nivel avanzado' : irAlFinal();
   if (i === total - 1) return irAlFinal();
   return 'Siguiente pregunta';
 }
@@ -1075,13 +1091,6 @@ function htmlRetoNuevo() {
     else if (q.fin) h += paso(id, esc(p.titulo), 'hecho', htmlPreguntaHecha(p, q, i));
     else if (p.nivel === 'avanzada' && r.avanzado === false) h += paso(id, esc(p.titulo), 'pendiente', nota('No la hiciste: terminaste en el nivel básico.'));
     else h += paso(id, esc(p.titulo), 'pendiente', nota(p.nivel === 'avanzada' && i === nB ? 'Nivel avanzado: se abre al terminar las básicas.' : 'Se abre al terminar la anterior.'));
-    if (i === nB - 1 && r.fase === 'eleccion') {
-      h += paso('paso-eleccion', 'Nivel básico terminado', 'actual', `
-        <p>Puedes seguir con ${P.length - nB === 1 ? 'la pregunta avanzada' : `las ${P.length - nB} preguntas avanzadas`} o pasar ya ${reto.flashcards ? 'a las flashcards' : 'a la pregunta de comprobación'}.</p>
-        <button class="boton" data-accion="seguir-avanzado">Seguir con el nivel avanzado</button>
-        <button class="boton secundario" data-accion="terminar-aqui">Terminar aquí</button>
-        ${htmlRazonamiento(r, false, cuandoSeCierra())}`);
-    }
   });
 
   h += r.fase === 'comprobacion'
@@ -1148,23 +1157,10 @@ Object.assign(acciones, {
     if (r.fase !== 'preguntas' || !r.q[i]?.fin) return;
     ui.pista = false; ui.msg.q = null;
     let destino;
-    if (i === nB - 1 && total > nB) { r.fase = 'eleccion'; destino = 'paso-eleccion'; }
+    if (i === nB - 1 && total > nB) { r.avanzado = true; r.actual = nB; destino = `paso-p${nB}`; }
     else if (i === total - 1 || i === nB - 1) { r.fase = 'comprobacion'; destino = 'paso-comprobacion'; }
     else { r.actual = i + 1; destino = `paso-p${i + 1}`; }
     persistir(); render(destino);
-  },
-  'seguir-avanzado': () => {
-    const r = registro();
-    if (r.fase !== 'eleccion') return;
-    r.avanzado = true; r.fase = 'preguntas'; r.actual = reto.nBasicas;
-    persistir(); render(`paso-p${r.actual}`);
-  },
-  'terminar-aqui': () => {
-    const r = registro();
-    if (r.fase !== 'eleccion') return;
-    if (!confirm('¿Terminar aquí? Ya no podrás hacer las preguntas avanzadas de este reto.')) return;
-    r.avanzado = false; r.fase = 'comprobacion';
-    persistir(); render('paso-comprobacion');
   },
 });
 

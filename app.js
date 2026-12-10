@@ -204,11 +204,19 @@ function htmlTabla(filas) {
 }
 
 let mdCuenta = 0;   // para que los subtítulos tengan un id distinto en cada texto de la página
-function md(texto) {
+/* md(texto, { tema }) es la teoría: al final de cada apartado «### …» (o al final de todo, si no hay subtítulos)
+   pone el botón «Pregunta a Claude» con ese apartado. */
+function md(texto, teoria) {
   const lineas = String(texto).split('\n');
   const n = ++mdCuenta;
   let html = '', parrafo = [], lista = null, codigo = null, lenguaje = '', cita = null;
   const subtitulos = [];
+  // El apartado que se está leyendo. Lo que va antes del primer «###» solo lleva botón si no hay ningún subtítulo.
+  let apartado = teoria ? { titulo: teoria.titulo || 'Teoría', desde: 0, entrada: true } : null;
+  const cerrarApartado = (hasta, alFinal) => {
+    if (!apartado || (apartado.entrada && !alFinal)) return;
+    html += htmlClaudeTeoria(teoria.tema, apartado.titulo, lineas.slice(apartado.desde, hasta).join('\n'));
+  };
   const cerrarP = () => { if (parrafo.length) { html += `<p>${inline(parrafo.join(' '))}</p>`; parrafo = []; } };
   const cerrarL = () => { if (lista) { html += `</${lista}>`; lista = null; } };
   const cerrarC = () => { if (cita) { html += `<div class="recuadro">${md(cita.join('\n'))}</div>`; cita = null; } };
@@ -242,6 +250,8 @@ function md(texto) {
     if ((m = t.match(/^!\[(.*?)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/))) { cerrarP(); cerrarL(); html += htmlImagen(m[1], m[2]); continue; }
     if ((m = t.match(/^###\s+(.*)$/))) {
       cerrarP(); cerrarL();
+      cerrarApartado(k);
+      if (teoria) apartado = { titulo: m[1].trim(), desde: k + 1 };
       const id = `st-${n}-${subtitulos.length}`;
       subtitulos.push({ id, texto: m[1] });
       html += `<h3 class="subtitulo-md" id="${id}">${inline(m[1])}</h3>`;
@@ -262,6 +272,7 @@ function md(texto) {
   }
   cerrar();
   if (codigo) html += htmlCodigo(codigo, lenguaje);   // bloque sin cerrar: se muestra igual
+  cerrarApartado(lineas.length, true);
   if (subtitulos.length > 4) {
     const apartados = subtitulos.filter((s) => !/^parte\b/i.test(s.texto)).length;
     html = `<details class="indice-md"><summary>En esta teoría · ${apartados} apartados</summary><nav aria-label="En esta teoría"><ol>${subtitulos
@@ -1077,7 +1088,7 @@ function htmlFlashcards(r) {
           <button class="boton secundario" data-accion="fc-no">No la sabía</button>
         </div>`
       : '<button class="boton" data-accion="voltear">Ver la respuesta</button><p class="nota">Piensa la respuesta antes de darle la vuelta.</p>'}
-    ${botonClaude({ donde: 'f', i })}`;
+    ${ui.fcVuelta ? botonClaude({ donde: 'f', i }) : ''}`;
 }
 
 function marcarFlashcard(valor) {
@@ -1096,7 +1107,72 @@ function marcarFlashcard(valor) {
 }
 
 /* ========= Pregunta a Claude =========
-   Abre claude.ai con la pregunta ya escrita: título del reto, tema, enunciado, tu respuesta y «Tengo una duda: ». */
+   Una sola función, abrirEnClaude, abre claude.ai con el mensaje ya escrito. La usan la teoría (cada apartado),
+   las preguntas y las flashcards. Si la dirección pasa de 7.500 caracteres, recorta el texto del contexto por el final. */
+const MAX_URL_CLAUDE = 7500;
+
+function abrirEnClaude({ antes = '', contexto = '', despues = '' }) {
+  const url = (t) => 'https://claude.ai/new?q=' + encodeURIComponent(antes + t + despues);
+  let texto = contexto;
+  if (url(texto).length > MAX_URL_CLAUDE) {
+    const letras = Array.from(contexto);   // por letras, para no partir un símbolo en dos
+    let lo = 0, hi = letras.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (url(letras.slice(0, mid).join('').trimEnd() + ' (…)').length <= MAX_URL_CLAUDE) lo = mid; else hi = mid - 1;
+    }
+    texto = letras.slice(0, lo).join('').trimEnd() + ' (…)';
+  }
+  window.open(url(texto), '_blank', 'noopener');
+}
+
+/* ---- Teoría: un botón al final de cada apartado, que despliega «¿Qué no entiendes?» ---- */
+const apartadosClaude = new Map();   // id -> { tema, titulo, texto }
+let cuentaClaude = 0;
+
+function htmlClaudeTeoria(tema, titulo, texto) {
+  if (!texto.trim()) return '';
+  const id = `ct-${++cuentaClaude}`;
+  apartadosClaude.set(id, { tema, titulo, texto: texto.trim() });
+  if (apartadosClaude.size > 400) apartadosClaude.delete(apartadosClaude.keys().next().value);
+  return `<div class="claude-teoria">
+      <button type="button" class="preguntar-claude" data-accion="claude-teoria" aria-expanded="false" aria-controls="${id}">${ICONO_CLAUDE}Pregunta a Claude</button>
+      <div class="claude-panel" id="${id}" hidden>
+        <label for="${id}-duda">¿Qué no entiendes?</label>
+        <textarea id="${id}-duda" rows="3" placeholder="Puedes dejarlo vacío"></textarea>
+        <button type="button" class="boton-claude" data-accion="abrir-claude-teoria" data-id="${id}">Abrir en Claude</button>
+      </div>
+    </div>`;
+}
+
+/* El apartado tal cual, en Markdown, pero cada imagen pasa a «(Gráfico: pie de foto)» y cada vídeo a su texto. */
+function textoApartadoClaude(texto) {
+  return texto
+    .replace(/!\[(.*?)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, alt) => `(Gráfico: ${alt.trim()})`)
+    .replace(new RegExp(RE_YOUTUBE.source, 'g'), '$1');
+}
+
+acciones['claude-teoria'] = (b) => {
+  const panel = document.getElementById(b.getAttribute('aria-controls'));
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  b.setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) panel.querySelector('textarea')?.focus({ preventScroll: true });
+};
+
+acciones['abrir-claude-teoria'] = (b) => {
+  const a = apartadosClaude.get(b.dataset.id);
+  if (!a) return;
+  const duda = (document.getElementById(b.dataset.id + '-duda')?.value || '').trim()
+    || 'No lo he entendido bien. Explícamelo de otra forma.';
+  abrirEnClaude({
+    antes: `Estoy estudiando con mi app de retos. Tema: ${a.tema || 'sin tema'}. Este es el apartado "${a.titulo}" de la teoría:\n\n`,
+    contexto: textoApartadoClaude(a.texto),
+    despues: `\n\nMi duda: ${duda}\n\nExplícamelo en español, paso a paso, con un ejemplo numérico sencillo, sin perder el nivel de máster en finanzas cuantitativas. Si hay símbolos, dime qué significa cada uno. Termina con una pregunta corta para comprobar que lo he entendido.`,
+  });
+};
+
+/* ---- Preguntas y flashcards ---- */
 const ICONO_CLAUDE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/></svg>';
 
 function botonClaude(datosBoton) {
@@ -1110,23 +1186,22 @@ function textoRespuesta(p, valor) {
   return `${String(valor).trim()}${p.unidad ? ' ' + p.unidad : ''}`;
 }
 
-function textoClaude(rt, it, partes) {
+function mensajeClaude(rt, it, partes) {
   const tema = [ITINERARIOS[it]?.nombre, rt.tema ? temaLimpio(rt.tema) : ''].filter(Boolean).join(': ');
-  return [
-    `Reto: ${rt.titulo}`,
-    `Tema: ${tema}`,
-    '',
-    ...partes,
-    '',
-    'Tengo una duda: ',
-  ].join('\n');
+  return {
+    antes: `Reto: ${rt.titulo}\nTema: ${tema}\n\n`,
+    contexto: partes.join('\n'),
+    despues: '\n\nTengo una duda: ',
+  };
 }
 
-function partesPregunta(p, titulo, valor, ok) {
+function partesPregunta(p, titulo, valor, ok, conSolucion) {
   const out = [`${titulo}:`, p.texto.trim()];
   if (p.tipo === 'opciones') out.push('', 'Opciones:', ...p.opciones.map((o) => `- ${o.texto}`));
   const r = textoRespuesta(p, valor);
   if (r) out.push('', `Mi respuesta: ${r}${ok === true ? ' (correcta)' : ok === false ? ' (no era correcta)' : ''}`);
+  const sol = p.solucion || p.explicacion;
+  if (conSolucion && sol) out.push('', 'Solución paso a paso:', sol.trim());   // solo cuando ya se ve en pantalla
   return out;
 }
 
@@ -1152,7 +1227,7 @@ function abrirClaude(b) {
       const p = e.tipo === 'c' ? rt.comprobacion : rt.preguntas[e.i];
       const visto = ui.rVisto?.id === d.id ? ui.rVisto : null;
       const valor = visto ? visto.valor : p.tipo === 'numerica' ? $('resp-r')?.value : valorMarcado('op-r');
-      partes = partesPregunta(p, e.tipo === 'c' ? 'Pregunta de comprobación' : p.titulo, valor, visto ? visto.ok : undefined);
+      partes = partesPregunta(p, e.tipo === 'c' ? 'Pregunta de comprobación' : p.titulo, valor, visto ? visto.ok : undefined, !!visto);
     }
   } else {
     if (!rt) return;
@@ -1161,7 +1236,7 @@ function abrirClaude(b) {
     if (d.donde === 'q') {
       const p = rt.preguntas[i], q = r.q[i];
       const valor = !q.fin && r.actual === i ? (p.tipo === 'numerica' ? $('resp-q')?.value : valorMarcado('op-q')) || q.ultima : q.ultima;
-      partes = partesPregunta(p, p.titulo, valor, q.fin ? q.ok : undefined);
+      partes = partesPregunta(p, p.titulo, valor, q.fin ? q.ok : undefined, q.fin);
     } else if (d.donde === 'b' || d.donde === 'a') {
       const p = d.donde === 'b' ? rt.basica : rt.avanzada;
       const hecha = d.donde === 'b' ? r.acierto : r.aciertoA;
@@ -1175,8 +1250,7 @@ function abrirClaude(b) {
     }
   }
   if (!partes) return;
-  const url = 'https://claude.ai/new?q=' + encodeURIComponent(textoClaude(rt, it, partes));
-  window.open(url, '_blank', 'noopener');
+  abrirEnClaude(mensajeClaude(rt, it, partes));
 }
 acciones['preguntar-claude'] = (b) => abrirClaude(b);
 
@@ -1213,8 +1287,8 @@ function htmlRetoNuevo() {
     </header><ol class="pasos">`;
 
   h += r.fase === 'teoria'
-    ? paso('paso-teoria', 'Teoría', 'actual', `${md(reto.teoria)}<button class="boton" data-accion="empezar">Empezar las preguntas</button>`)
-    : paso('paso-teoria', 'Teoría', 'hecho', `<details class="repaso"><summary>Volver a leer la teoría</summary>${md(reto.teoria)}</details>`);
+    ? paso('paso-teoria', 'Teoría', 'actual', `${md(reto.teoria, { tema: reto.tema, titulo: reto.titulo })}<button class="boton" data-accion="empezar">Empezar las preguntas</button>`)
+    : paso('paso-teoria', 'Teoría', 'hecho', `<details class="repaso"><summary>Volver a leer la teoría</summary>${md(reto.teoria, { tema: reto.tema, titulo: reto.titulo })}</details>`);
 
   P.forEach((p, i) => {
     const q = r.q[i];

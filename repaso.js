@@ -200,7 +200,7 @@ function htmlRepasoCuerpo(s) {
       ${ui.rVuelta
         ? `<div class="fc-botones"><button class="boton" data-accion="rep-si">La sabía</button><button class="boton secundario" data-accion="rep-no">No la sabía</button></div>`
         : '<button class="boton" data-accion="rep-voltear">Ver la respuesta</button><p class="nota">Piensa la respuesta antes de darle la vuelta.</p>'}
-      ${botonClaude({ donde: 'rep', id })}`;
+      ${ui.rVuelta ? botonClaude({ donde: 'rep', id }) : ''}`;
   } else {
     const p = x.p;
     h += `<div class="enunciado">${md(p.texto)}</div><div class="respuesta">`;

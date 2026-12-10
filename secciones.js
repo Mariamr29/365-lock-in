@@ -440,7 +440,7 @@ function capitulosDeTema(it, temaId) {
     .filter((e) => e.it === 'quant' && e.fecha <= hoy)
     .map((e) => ({ e, rt: retosCache[claveArchivo(e)] }))
     .filter(({ e, rt }) => rt && rt.formato === 2 && rt.teoria?.trim() && !esExamen(e, rt) && temaRecursoDe(rt, 'quant')?.id === temaId)
-    .map(({ e, rt }) => ({ fecha: e.fecha, titulo: rt.titulo, teoria: rt.teoria }));
+    .map(({ e, rt }) => ({ fecha: e.fecha, titulo: rt.titulo, tema: rt.tema, teoria: rt.teoria }));
 }
 
 function htmlCapitulos(caps) {
@@ -448,7 +448,7 @@ function htmlCapitulos(caps) {
   return `<p class="etiqueta-retos">Teoría de tus retos</p><div class="capitulos-teoria">${caps.map((c) => `
       <details class="capitulo-teoria">
         <summary><span class="cap-titulo">${inline(c.titulo)}</span><span class="cap-fecha">${esc(fechaCorta(c.fecha))}</span></summary>
-        <div class="cap-cuerpo">${md(c.teoria)}</div>
+        <div class="cap-cuerpo">${md(c.teoria, { tema: c.tema, titulo: c.titulo })}</div>
       </details>`).join('')}</div>`;
 }
 

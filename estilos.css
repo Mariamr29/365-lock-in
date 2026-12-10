@@ -679,6 +679,15 @@ body.acento-quant, .it-quant { --pino: var(--acero); --hielo: var(--acero-hielo)
 .preguntar-claude:hover, .preguntar-claude:focus-visible { color: var(--pino); }
 .preguntar-claude + .boton { margin-top: 6px; }
 .lista-fc .preguntar-claude { min-height: 34px; margin-top: 2px; }
+.claude-teoria { margin: 4px 0 18px; }
+.claude-teoria .preguntar-claude { color: var(--pino); min-height: 36px; margin-top: 0; font-size: 13px; }
+.claude-teoria .preguntar-claude[aria-expanded="true"] { font-weight: 600; }
+.claude-panel { margin-top: 4px; padding: 12px; border: 1px solid var(--linea); border-left: 3px solid var(--pino); border-radius: 8px; background: var(--hielo); font-family: var(--sans); }
+.claude-panel[hidden] { display: none; }
+.claude-panel label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.claude-panel textarea { display: block; width: 100%; box-sizing: border-box; background: var(--superficie); resize: vertical; }
+.boton-claude { margin-top: 8px; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--pino); color: #fff; font: 600 14px var(--sans); cursor: pointer; }
+@media (prefers-color-scheme: dark) { .boton-claude { color: #10201B; } }
 
 /* Repaso espaciado */
 .it-repaso.tarjeta-it::before { background: var(--tinta-2); }

@@ -2,8 +2,13 @@
   "nota": "Retos de Quant. Cada vez que añadas un archivo .md a la carpeta quant/, añade aquí su nombre exacto entre comillas, separado por comas. El nombre empieza por la fecha: AAAA-MM-DD-dia-tema.md. Los sábados, el examen semanal.",
   "retos": [
     "2026-12-10-jueves-precio-proceso-aleatorio.md",
-    "2026-12-11-viernes-derivados-lineales-y-no-lineales.md",
-    "2026-12-12-sabado-replica-forward-neutral-al-riesgo.md",
-    "2026-12-13-domingo-examen-semana-1.md"
+    "2026-12-11-viernes-browniano-geometrico-monte-carlo.md",
+    "2026-12-12-sabado-browniano-definicion-formal.md",
+    "2026-12-13-domingo-martingalas-y-lema-de-ito.md",
+    "2026-12-14-lunes-forwards-calls-y-puts.md",
+    "2026-12-15-martes-paridad-cotas-y-griegas.md",
+    "2026-12-16-miercoles-replica-y-arbitraje.md",
+    "2026-12-17-jueves-teorema-fundamental-y-binomial.md",
+    "2026-12-19-sabado-examen-semana-1.md"
   ]
 }

@@ -1,4 +1,4 @@
-# Reto puente · Domingo 13 de diciembre de 2026
+# Reto puente · Domingo 20 de diciembre de 2026
 
 ## 1. Título y tema
 Título: ¿Cuánto me puede costar el CO2 el año que viene?
@@ -8,9 +8,9 @@ Tiempo: unos 20 min
 ## 2. Teoría
 **El problema.** ¿Te acuerdas de la cementera del miércoles? Dentro de un año tendrá que comprar 30.000 derechos de emisión (EUA) y no sabe a qué precio estarán. Hoy un EUA vale 80 €, pero el precio del CO2 es muy volátil: una volatilidad del 40 % anual es normal en este mercado. Si el precio se dispara, el coste de cumplir se dispara con él.
 
-**La herramienta de Quant.** Esta semana has visto dos cosas que encajan aquí:
-- El **browniano geométrico** y **Monte Carlo** (tema 1): sorteamos 100.000 precios posibles del EUA dentro de un año con la fórmula S_T = S_0·e^((μ − σ²/2)·T + σ·√T·Z).
-- La **call** (tema 2): una call sobre el EUA con strike 90 € da derecho a comprar a 90 €. Si la cementera compra 30.000 calls, el precio que paga nunca pasa de 90 €, más la prima. Es un seguro: un techo de precio.
+**La herramienta de Quant.** Estos días has visto dos cosas que encajan aquí:
+- El **browniano geométrico** y **Monte Carlo** (V1.2, viernes 11): sorteamos 100.000 precios posibles del EUA dentro de un año con la fórmula S_T = S_0·e^((μ − σ²/2)·T + σ·√T·Z).
+- La **call** (V2.1, lunes 14): una call sobre el EUA con strike 90 € da derecho a comprar a 90 €. Si la cementera compra 30.000 calls, el precio que paga nunca pasa de 90 €, más la prima. Es un seguro: un techo de precio.
 
 ![30 caminos posibles del precio del EUA durante un año, con una volatilidad del 40 %. La línea azul marca el strike de la call, 90 €.](puente/img/p1-caminos-eua.svg)
 

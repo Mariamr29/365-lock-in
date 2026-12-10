@@ -1,12 +1,12 @@
-# Examen Quant · Domingo 13 de diciembre de 2026
+# Examen Quant · Sábado 19 de diciembre de 2026
 
 ## 1. Título y tema
-Título: Examen de la semana 1
+Título: Examen 1 (V1-V3)
 Tema: Valoración de instrumentos financieros · Examen semanal
 Tiempo: 15-20 min
 
 ## 2. Teoría
-Diez preguntas sobre los temas de esta semana. Primero cinco básicas y después cinco avanzadas. Hazlo como un examen: intenta cada pregunta sin mirar la pista ni los apuntes, y apunta cuántas aciertas a la primera. Ten a mano una calculadora; para la normal no hace falta.
+Diez preguntas sobre los temas V1 a V3 (del 10 al 17 de diciembre). Primero cinco básicas y después cinco avanzadas. Hazlo como un examen: intenta cada pregunta sin mirar la pista ni los apuntes, y apunta cuántas aciertas a la primera. Ten a mano una calculadora; para la normal no hace falta.
 
 ### Chuleta de la semana
 Antes de empezar, repasa estas tres ideas con sus gráficos. Si alguna no te suena, vuelve a la teoría del tema en Recursos.
